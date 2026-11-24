@@ -29,9 +29,21 @@ def main():
     port = int(os.environ.get("MQTT_PORT", "1883"))
     topic = CONTRACT["topics"]["telemetry"]
     once = "--once" in sys.argv
-    client = mqtt.Client()
-    client.connect(host, port, 60)
-    client.loop_start()
+    gas_alert = "--gas-alert" in sys.argv or "--digital-air" in sys.argv
+    digital_clean = "--digital-clean" in sys.argv
+
+    try:
+        try:
+            client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
+        except (AttributeError, TypeError):
+            client = mqtt.Client()
+        client.connect(host, port, 60)
+        client.loop_start()
+        connected = True
+    except Exception as exc:
+        connected = False
+        print(f"Warning: MQTT broker unreachable ({exc}); running simulation in offline mode.", file=sys.stderr)
+
     temp_c = 27.0
     humidity = 60.0
     air_raw = 900
@@ -46,13 +58,21 @@ def main():
             temp_c = 34.0
             air_raw = 2200
             light_raw = 200
+        if gas_alert:
+            # GPIO 4 digital comparator output (active-low threshold trigger mapped to 4095)
+            air_raw = 4095
+        elif digital_clean:
+            # GPIO 4 digital comparator output normal state (no pollution detected)
+            air_raw = 0
         payload = sample(temp_c, humidity, air_raw, light_raw)
-        client.publish(topic, json.dumps(payload))
+        if connected:
+            client.publish(topic, json.dumps(payload))
         print(json.dumps(payload))
         if once:
-            time.sleep(0.2)
-            client.loop_stop()
-            client.disconnect()
+            if connected:
+                time.sleep(0.2)
+                client.loop_stop()
+                client.disconnect()
             return
         time.sleep(CONTRACT["intervalSeconds"])
 

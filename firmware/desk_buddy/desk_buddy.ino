@@ -3,7 +3,9 @@
 // Contract: shared/contract.json
 //   publish deskbuddy/node1/telemetry
 //   subscribe deskbuddy/node1/cmd
-// ADC1 pins stay readable while Wi-Fi is connected. Do not move MQ135 or LDR to GPIO 2 or 12.
+// DHT11 sensor data migrated to GPIO 27.
+// MQ-135 air quality sensor connected to GPIO 4 (ESP32 ADC2_CH0 / DO).
+// LDR ambient light sensor connected to GPIO 35 (ADC1_CH7).
 
 #include <WiFi.h>
 #include <PubSubClient.h>
@@ -11,12 +13,17 @@
 #include "DHT.h"
 #include "config.h"
 
-#define DHTPIN 4
+#define DHTPIN 27
 #define DHTTYPE DHT11
-#define MQ135_PIN 34
+#define MQ135_PIN 4
 #define LDR_PIN 35
 #define BUZZER_PIN 25
 #define LED_PIN 26
+
+// Set MQ135_DIGITAL_MODE to 1 if using MQ-135 D0 pin instead of AO pin
+#ifndef MQ135_DIGITAL_MODE
+#define MQ135_DIGITAL_MODE 0
+#endif
 
 #define TELEMETRY_TOPIC "deskbuddy/node1/telemetry"
 #define COMMAND_TOPIC "deskbuddy/node1/cmd"
@@ -185,10 +192,27 @@ unsigned long currentTs() {
   return millis() / 1000;
 }
 
+int readAirQuality() {
+#if MQ135_DIGITAL_MODE
+  // D0 active-low comparator output: LOW (0) indicates gas pollution threshold exceeded
+  return (digitalRead(MQ135_PIN) == LOW) ? 4095 : 0;
+#else
+  static int lastAirRaw = 0;
+  int raw = analogRead(MQ135_PIN);
+  if (raw >= 0) {
+    lastAirRaw = raw;
+    return raw;
+  }
+  // ADC2 contention fallback when Wi-Fi driver occupies ADC2:
+  // If digital pin is pulled LOW, report alert (4095); otherwise retain last valid reading
+  return (digitalRead(MQ135_PIN) == LOW) ? 4095 : lastAirRaw;
+#endif
+}
+
 void publishTelemetry() {
   float humidity = dht.readHumidity();
   float tempC = dht.readTemperature();
-  int airRaw = analogRead(MQ135_PIN);
+  int airRaw = readAirQuality();
   int lightRaw = analogRead(LDR_PIN);
 
   Serial.print("airRaw=");
@@ -229,6 +253,7 @@ void setup() {
   dht.begin();
   pinMode(BUZZER_PIN, OUTPUT);
   pinMode(LED_PIN, OUTPUT);
+  pinMode(MQ135_PIN, INPUT);
   digitalWrite(BUZZER_PIN, LOW);
   digitalWrite(LED_PIN, LOW);
   analogReadResolution(12);

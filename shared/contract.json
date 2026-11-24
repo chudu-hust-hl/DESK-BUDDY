@@ -21,14 +21,19 @@
   },
   "pins": {
     "dht11Data": {
-      "gpio": 4,
+      "gpio": 27,
       "bus": "digital",
-      "note": "Data to GPIO 4, 10k pull-up to 3V3. Power the module from 3V3."
+      "note": "Data to GPIO 27, 10k pull-up to 3V3. Power the module from 3V3."
+    },
+    "mq135": {
+      "gpio": 4,
+      "bus": "ADC2 / digital",
+      "note": "Connected to GPIO 4 (ESP32 ADC2_CH0 / DO). Hardware note on ADC2 / DO: ESP32 ADC2 is shared with the Wi-Fi subsystem and has hardware contention while Wi-Fi is transmitting. The node supports AO analog input (retaining last valid reading on contention) or DO digital comparator output (active-low threshold trigger mapped to 4095)."
     },
     "mq135Ao": {
-      "gpio": 34,
-      "bus": "ADC1",
-      "note": "Analog out only. GPIO 34 is input-only and stays valid while Wi-Fi is on."
+      "gpio": 4,
+      "bus": "ADC2",
+      "note": "Analog out connection to GPIO 4 (ESP32 ADC2_CH0). Subject to Wi-Fi contention; see mq135 entry for details."
     },
     "ldrAo": {
       "gpio": 35,

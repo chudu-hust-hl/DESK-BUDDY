@@ -15,8 +15,8 @@ React -> Flask -> Mosquitto -> ESP32 -> buzzer / LED
 ## Người 1. Tầng thiết bị và MQTT
 
 - Linh kiện: ESP32, DHT11, MQ135, LDR, hai điện trở 10k, còi chủ động, LED và 220 ohm.
-- DHT11 data GPIO 4, nguồn 3V3, pull-up 10k.
-- MQ135 chân AO vào GPIO 34. LDR theo mạch 3V3 – LDR – GPIO 35 – 10k – GND. Cả hai là ADC1, 12 bit, suy hao 11 dB, vẫn đọc được khi Wi-Fi đã nối.
+- DHT11 data GPIO 27, nguồn 3V3, pull-up 10k.
+- MQ135 vào GPIO 4 (ESP32 ADC2 / DO, hỗ trợ DO mức tích cực thấp khi vượt ngưỡng hoặc AO analog). LDR theo mạch 3V3 – LDR – GPIO 35 – 10k – GND (ADC1, 12 bit, suy hao 11 dB, vẫn đọc được khi Wi-Fi đã nối).
 - Buzzer GPIO 25, LED GPIO 26.
 - Publish `deskbuddy/node1/telemetry`, QoS 0, không retain. Subscribe `deskbuddy/node1/cmd`.
 - `ts` lấy từ NTP, giờ UTC. Nếu NTP chưa xong thì dùng số giây từ lúc bật máy.

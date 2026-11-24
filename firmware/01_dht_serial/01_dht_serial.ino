@@ -1,10 +1,10 @@
 // Lát cắt 1: chỉ DHT11 ra Serial. Chưa Wi-Fi, chưa MQTT.
-// Nạp file này trước để chắc cảm biến và chân GPIO 4 đã đúng.
+// Nạp file này trước để chắc cảm biến và chân GPIO 27 đã đúng.
 // Library: DHT sensor library by Adafruit.
 
 #include "DHT.h"
 
-#define DHTPIN 4
+#define DHTPIN 27
 #define DHTTYPE DHT11
 
 DHT dht(DHTPIN, DHTTYPE);

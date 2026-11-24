@@ -7,9 +7,9 @@ Hợp đồng dùng chung nằm ở [shared/contract.json](shared/contract.json)
 - Topic lên: `deskbuddy/node1/telemetry`
 - Topic xuống: `deskbuddy/node1/cmd`
 - Payload: `nodeId`, `ts`, `tempC`, `humidity`, `airRaw`, `lightRaw`
-- Chân ADC1: MQ135 GPIO 34, LDR GPIO 35. DHT11 GPIO 4. Buzzer GPIO 25. LED GPIO 26.
+- Chân: MQ135 GPIO 4 (hỗ trợ DO/ADC2), LDR GPIO 35 (ADC1). DHT11 GPIO 27. Buzzer GPIO 25. LED GPIO 26.
 
-`airRaw` và `lightRaw` là số ADC 0–4095. MQ135 không được hiệu thành ppm.
+`airRaw` và `lightRaw` là số 0–4095. MQ135 không được hiệu thành ppm (khi dùng chân DO trên GPIO 4, mức cảnh báo vượt ngưỡng trả về 4095).
 
 ## Chạy trên máy
 
@@ -33,10 +33,10 @@ Dashboard mở ở cổng 3000, API ở cổng 5000. Chưa có ESP32 thì phát 
 
 Không đặt `MONGO_URI` thì dữ liệu ghi vào `data/telemetry.jsonl`. Có chuỗi Atlas của nhóm thì export `MONGO_URI` trước khi chạy subscriber và API. Không commit chuỗi này.
 
-Wi-Fi và broker của node sửa trong [firmware/desk_buddy/config.h](firmware/desk_buddy/config.h). Nạp [firmware/01_dht_serial/01_dht_serial.ino](firmware/01_dht_serial/01_dht_serial.ino) trước để thấy nhiệt độ trên Serial, rồi mới nạp [firmware/desk_buddy/desk_buddy.ino](firmware/desk_buddy/desk_buddy.ino).
+Wi-Fi và broker của node sửa trong [firmware/desk_buddy/config.h](firmware/desk_buddy/config.h). Nạp [firmware/01_dht_serial/01_dht_serial.ino](firmware/01_dht_serial/01_dht_serial.ino) (đổi DHTPIN 27) hoặc [firmware/02_mq135_gpio4/02_mq135_gpio4.ino](firmware/02_mq135_gpio4/02_mq135_gpio4.ino) trước để thấy giá trị cảm biến trên Serial, rồi mới nạp [firmware/desk_buddy/desk_buddy.ino](firmware/desk_buddy/desk_buddy.ino).
 
 Thư viện Arduino: DHT sensor library, PubSubClient.
 
 Kịch bản demo và phần việc trong báo cáo: [docs/DEMO.md](docs/DEMO.md), [docs/BAO_CAO.md](docs/BAO_CAO.md).
 
-Chỉ nạp sketch trong `firmware/`. Lần cắm đầu chỉ cần DHT11 trên GPIO 4. MQ135, LDR, còi và LED cắm sau.
+Chỉ nạp sketch trong `firmware/`. Lần cắm đầu kiểm tra DHT11 trên GPIO 27 hoặc MQ135 trên GPIO 4. LDR, còi và LED cắm sau.

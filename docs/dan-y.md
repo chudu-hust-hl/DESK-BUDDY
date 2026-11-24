@@ -90,7 +90,7 @@ Buổi này báo cáo bài toán, kiến trúc và lý do lựa chọn. Chưa de
 - `buzzer` cùng `ms` kêu một nhịp. `ms` từ 100 đến 10000.
 - `led` bật hoặc tắt.
 
-**Nếu được hỏi chân.** DHT11 dữ liệu GPIO 4, nguồn 3V3, kéo lên 10k. LDR theo mạch 3V3, LDR, GPIO 35, 10k, GND. Còi GPIO 25. LED GPIO 26 qua trở 220 ohm.
+**Nếu được hỏi chân.** DHT11 dữ liệu GPIO 27, nguồn 3V3, kéo lên 10k. MQ135 tín hiệu vào GPIO 4 (hỗ trợ chân số DO cảnh báo ngưỡng hoặc AO). LDR theo mạch 3V3, LDR, GPIO 35, 10k, GND. Còi GPIO 25. LED GPIO 26 qua trở 220 ohm.
 
 ## 6:20 Choosing the software
 
