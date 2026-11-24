@@ -22,6 +22,7 @@ React -> Flask -> Mosquitto -> ESP32 -> buzzer / LED
 - `ts` lấy từ NTP, giờ UTC. Nếu NTP chưa xong thì dùng số giây từ lúc bật máy.
 - Mất Wi-Fi hoặc broker thì vòng lặp nối lại, không chặn lệnh còi bằng `delay` dài giữa hai lần gửi.
 - Lệnh `break` kêu ba nhịp. `buzzer` và `ms` kêu một nhịp. `led` giữ hoặc tắt đèn.
+- Nạp và quản lý firmware chuẩn hóa qua VS Code & PlatformIO (`platformio.ini` hỗ trợ 4 môi trường: `01_dht_serial`, `02_mq135_gpio4`, `desk_buddy`, `desk_buddy_digital`). Chi tiết tại [docs/PLATFORMIO_GUIDE.md](PLATFORMIO_GUIDE.md).
 
 ## Người 2. Lưu trữ
 

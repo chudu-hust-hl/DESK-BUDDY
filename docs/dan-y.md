@@ -63,9 +63,9 @@ Buổi này báo cáo bài toán, kiến trúc và lý do lựa chọn. Chưa de
 
 ## 4:30 Choosing the board
 
-**Trên slide.** Choice: ESP32. Why: Wi-Fi on the chip. ADC1 still reads while Wi-Fi is on. Alternative: Uno, ESP8266, Raspberry Pi. Chân 34 và 35.
+**Trên slide.** Choice: ESP32. Why: Wi-Fi on the chip. LDR on ADC1 (GPIO 35) still reads while Wi-Fi is on; MQ-135 on GPIO 4 (DO/AO); DHT11 on GPIO 27. Alternative: Uno, ESP8266, Raspberry Pi.
 
-**Nói.** Chọn ESP32 vì Wi-Fi nằm trên chip và vẫn đọc được ADC khi Wi-Fi bật. MQ135 vào GPIO 34, LDR vào GPIO 35. Hai chân này thuộc ADC1.
+**Nói.** Chọn ESP32 vì Wi-Fi nằm trên chip. LDR vào GPIO 35 (ADC1) đọc độc lập khi Wi-Fi bật. MQ135 vào GPIO 4 (hỗ trợ chân số DO tránh xung đột ADC2 với Wi-Fi hoặc analog AO). DHT11 chuyển sang chân số GPIO 27 với pull-up 10k.
 
 **Vì sao không chọn phương án kia.**
 

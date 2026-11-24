@@ -33,9 +33,19 @@ Dashboard mở ở cổng 3000, API ở cổng 5000. Chưa có ESP32 thì phát 
 
 Không đặt `MONGO_URI` thì dữ liệu ghi vào `data/telemetry.jsonl`. Có chuỗi Atlas của nhóm thì export `MONGO_URI` trước khi chạy subscriber và API. Không commit chuỗi này.
 
-Wi-Fi và broker của node sửa trong [firmware/desk_buddy/config.h](firmware/desk_buddy/config.h). Nạp [firmware/01_dht_serial/01_dht_serial.ino](firmware/01_dht_serial/01_dht_serial.ino) (đổi DHTPIN 27) hoặc [firmware/02_mq135_gpio4/02_mq135_gpio4.ino](firmware/02_mq135_gpio4/02_mq135_gpio4.ino) trước để thấy giá trị cảm biến trên Serial, rồi mới nạp [firmware/desk_buddy/desk_buddy.ino](firmware/desk_buddy/desk_buddy.ino).
+Wi-Fi và broker của node sửa trong [firmware/desk_buddy/config.h](firmware/desk_buddy/config.h). Nạp [firmware/01_dht_serial/01_dht_serial.ino](firmware/01_dht_serial/01_dht_serial.ino) (DHTPIN 27) hoặc [firmware/02_mq135_gpio4/02_mq135_gpio4.ino](firmware/02_mq135_gpio4/02_mq135_gpio4.ino) trước để thấy giá trị cảm biến trên Serial, rồi mới nạp [firmware/desk_buddy/desk_buddy.ino](firmware/desk_buddy/desk_buddy.ino).
 
-Thư viện Arduino: DHT sensor library, PubSubClient.
+## Nạp firmware với VS Code & PlatformIO
+
+Dự án đã cấu hình sẵn [platformio.ini](platformio.ini) với 4 môi trường:
+- `env:01_dht_serial`: Kiểm tra riêng DHT11 trên GPIO 27
+- `env:02_mq135_gpio4`: Kiểm tra riêng MQ-135 trên GPIO 4 (cả AO và DO)
+- `env:desk_buddy`: Full node chế độ Analog AO
+- `env:desk_buddy_digital`: Full node chế độ Digital DO (chống xung đột ADC2 với Wi-Fi)
+
+Xem chi tiết từng bước nạp board, cân chỉnh biến trở và xử lý lỗi tại [docs/PLATFORMIO_GUIDE.md](docs/PLATFORMIO_GUIDE.md).
+
+Thư viện Arduino: DHT sensor library, Adafruit Unified Sensor, PubSubClient.
 
 Kịch bản demo và phần việc trong báo cáo: [docs/DEMO.md](docs/DEMO.md), [docs/BAO_CAO.md](docs/BAO_CAO.md).
 
