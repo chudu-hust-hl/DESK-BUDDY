@@ -23,7 +23,7 @@ Báo cáo tổng hợp thiết kế kỹ thuật, hiện thực hóa 4 phân h�
 
 ## 2. Phân hệ 1: Phần cứng Biên & Firmware MQTT (ESP32-S3)
 
-Firmware được quản lý bằng PlatformIO với môi trường mặc định `[env:desk_buddy_s3]` (`board = esp32-s3-devkitc-1`, cờ `-D ARDUINO_USB_CDC_ON_BOOT=1 -D ARDUINO_USB_MODE=1 -D BOARD_ESP32_S3=1`).
+Firmware được quản lý bằng PlatformIO với 3 môi trường **ESP32-S3 DevKitC-1** (`board = esp32-s3-devkitc-1`, cờ `-D ARDUINO_USB_CDC_ON_BOOT=1 -D ARDUINO_USB_MODE=1 -D BOARD_ESP32_S3=1`): `[env:desk_buddy_s3]` *(mặc định, `+<desk_buddy/*.cpp>`)*, `[env:01_dht_s3]` (`+<01_dht_serial/*.cpp>`) và `[env:02_mq135_s3]` (`+<02_mq135_gpio4/*.cpp>`).
 
 ### Kiến trúc Phần cứng
 
@@ -37,8 +37,8 @@ Firmware được quản lý bằng PlatformIO với môi trường mặc địn
 
 - Cấu hình `analogReadResolution(12)` và `ADC_11db` trên `GPIO 4` và `GPIO 1`.
 - Hàm `readAirQuality()` kiểm tra ưu tiên ngưỡng cứng `digitalRead(5) == LOW` (trả về ngay `4095`), ghi log đếm ngược thời gian làm nóng đầu dò `MQ135_WARMUP_MS = 30000` ms, sau đó đọc `analogReadMilliVolts(4)` hiệu chuẩn eFuse và quy đổi `raw = (mv * 4095 + 1650) / 3300` (kẹp `[0, 4095]`).
-- Tự động bỏ qua chu kỳ gửi MQTT nếu `DHT11` trả về `NaN`; đồng bộ thời gian NTP (`pool.ntp.org`, `time.nist.gov`) có dự phòng `millis()/1000` khi `time < 1700000000`.
-- Bộ máy trạng thái `serviceActuators()` thực thi lệnh `break` (`BREAK_STEPS = {120, 100, 120, 100, 200, 150}` ms), `buzzer` (`[100..10000]` ms, mặc định `800` ms) và `led` hoàn toàn không chặn.
+- Chuỗi thu thập DHT11 chịu lỗi: `primeDhtSensor()` thử mồi tối đa `DHT_BOOT_MAX_RETRIES = 3` lần (giãn cách `1200 ms`) lúc khởi động, `serviceDht()` lấy mẫu nền mỗi `DHT_SAMPLE_MS = 2500` ms, kiểm chuẩn `!isnan` và dải vật lý (`0–50 °C`, `5–100 %RH`), lưu bộ nhớ đệm LKG trong `DHT_CACHE_MAX_AGE_MS = 60000` ms (`60 giây`) rồi dự phòng `0.0` (`DHT_FALLBACK_TEMP_C`, `DHT_FALLBACK_HUM_PCT`) khi ngoại tuyến/quá hạn để **luồng `airRaw`/`lightRaw` không bao giờ bị bỏ qua**. Đồng bộ thời gian NTP (`pool.ntp.org`, `time.nist.gov`) có dự phòng `millis()/1000` khi `time < 1700000000`.
+- Bộ máy trạng thái `serviceActuators()` thực thi lệnh `break` (`BREAK_STEPS = {120, 100, 120, 100, 200, 150}` ms), `buzzer` (`[100..10000]` ms, mặc định `800` ms) và `led` hoàn toàn không chặn và **chỉ kích hoạt qua lệnh MQTT (`deskbuddy/node1/cmd`)**; cảnh báo `hot`/`humid` được đánh giá ở backend/dashboard.
 
 ---
 
@@ -90,6 +90,7 @@ Kết quả kiểm chứng tổng hợp giữa kiểm thử phần mềm tự đ
 | Hạng mục kiểm thử | Phương pháp thực hiện | Tiêu chí đạt | Trạng thái |
 | :--- | :--- | :--- | :---: |
 | **Kiểm thử tự động toàn tuyến** | `pytest shared/test_flow.py -v` (6 bộ kiểm thử) | 6/6 bộ kiểm thử vượt qua 100% | Đạt |
+| **Kiểm thử biên dịch 3 môi trường S3 & DHT11 độc lập** | `pio run` cho `desk_buddy_s3`, `01_dht_s3`, `02_mq135_s3` và nạp Serial test `01_dht_s3` (`GPIO 21`) | Biên dịch sạch 3/3; `01_dht_s3` in `tempC`, `humidity`, `heatIndexC`, `ok`/`fail` mỗi `2000 ms`; `desk_buddy_s3` dùng `primeDhtSensor()` + LKG `60s` + fallback `0.0` giữ vững chu kỳ `airRaw`/`lightRaw` | Đạt |
 | **Độ ổn định ADC1 khi bật Wi-Fi** | Đọc liên tục `GPIO 4` (`ADC1_CH3`) & `GPIO 1` (`ADC1_CH0`) + bench-test `02_mq135_s3` | Không lỗi treo ADC; giá trị mV hiệu chuẩn ổn định sau `30s` warmup | Đạt |
 | **Ưu tiên ngưỡng cứng MQ-135 DO** | Kích hoạt cảm biến vượt ngưỡng LM393 (`GPIO 5` mức `LOW`) | `airRaw` nhảy tức thời lên `4095` và bật cảnh báo `air` | Đạt |
 | **Điều khiển còi & LED không chặn** | Gửi liên tiếp `POST /api/commands` (`buzzer`, `led`, `break`) khi đang gửi telemetry | Còi phát đúng nhịp `BREAK_STEPS`, không rớt chu kỳ `5000 ms` | Đạt |

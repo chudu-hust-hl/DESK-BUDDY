@@ -100,11 +100,12 @@ sequenceDiagram
 1. **Boot & Calibration (`setup()`):**
    - Initializes native USB CDC Serial (`115200` baud) with a `1s` enumeration wait.
    - Sets 12-bit ADC resolution (`analogReadResolution(12)`) and `ADC_11db` attenuation on `GPIO 4` (`MQ-135 AO`) and `GPIO 1` (`LDR`).
-   - Performs a `2s` pre-network settle, connects in `WIFI_STA` mode, syncs NTP (`pool.ntp.org`, `time.nist.gov`) with automatic uptime fallback (`millis()/1000` if `time < 1700000000`), and subscribes to `deskbuddy/node1/cmd` as client `deskbuddy-node1`.
+   - Performs a `2s` pre-network settle, primes the DHT11 via `primeDhtSensor()` (`DHT_BOOT_MAX_RETRIES = 3`, `DHT_BOOT_RETRY_DELAY_MS = 1200`), connects in `WIFI_STA` mode, syncs NTP (`pool.ntp.org`, `time.nist.gov`) with automatic uptime fallback (`millis()/1000` if `time < 1700000000`), and subscribes to `deskbuddy/node1/cmd` as client `deskbuddy-node1`.
 2. **Cooperative `loop()` Scheduling:**
    - Maintains Wi-Fi and MQTT connections with automatic reconnect and command-topic resubscription.
-   - Calls `serviceActuators()` on every iteration using `millis()` deadlines—never calling `delay()` during buzzer pulses (`100–10000 ms`) or the 6-step `break` chime (`{120, 100, 120, 100, 200, 150}` ms).
-   - Every `PUBLISH_MS = 5000` ms, reads DHT11 (skipping publish on `NaN`), runs `readAirQuality()` (checking `GPIO 5 == LOW` first, logging warmup countdown while `millis() < 30000`, then converting `analogReadMilliVolts(4)`), reads LDR on `GPIO 1`, and publishes JSON to `deskbuddy/node1/telemetry`.
+   - Calls `serviceActuators()` on every iteration using `millis()` deadlines—never calling `delay()` during buzzer pulses (`100–10000 ms`) or the 6-step `break` chime (`{120, 100, 120, 100, 200, 150}` ms). Both Buzzer (`GPIO 12`) and LED (`GPIO 13`) remain strictly MQTT command-driven (`deskbuddy/node1/cmd`); DHT11 threshold alerts (`hot`/`humid`) are evaluated in the backend/dashboard, not locally on the buzzer.
+   - Calls `serviceDht()` non-blockingly every `DHT_SAMPLE_MS = 2500` ms to sample DHT11 (`GPIO 21`) and validate `!isnan` plus `0–50 °C` / `5–100 %RH` bounds.
+   - Every `PUBLISH_MS = 5000` ms, invokes `resolveDhtTelemetry()` (returning the `60s` LKG cached reading under `DHT_CACHE_MAX_AGE_MS = 60000` or `0.0` fallback via `DHT_FALLBACK_TEMP_C`/`DHT_FALLBACK_HUM_PCT` if offline/stale), runs `readAirQuality()` (checking `GPIO 5 == LOW` first, logging warmup countdown while `millis() < 30000`, then converting `analogReadMilliVolts(4)`), reads LDR on `GPIO 1`, and publishes JSON to `deskbuddy/node1/telemetry` so MQ-135 (`airRaw`) and LDR (`lightRaw`) telemetry are never dropped.
 
 ### Storage Lifecycle (`shared/store.py`)
 - Both `bridge/subscriber.py` and `backend/app.py` instantiate the same store factory from `shared/store.py`.
@@ -119,7 +120,7 @@ sequenceDiagram
 
 - **Status:** Accepted (Gen 3)
 - **Context:** Early Gen 1 prototypes used Classic ESP32 boards where ADC2 channels conflicted with active Wi-Fi radio usage, requiring fragile pin workarounds and external USB-UART bridges.
-- **Decision:** Standardize all active hardware and PlatformIO environments (`desk_buddy_s3`, `02_mq135_s3`) exclusively on **ESP32-S3 DevKitC-1** (`BOARD_ESP32_S3=1`, native USB CDC). Assign both analog sensors strictly to **ADC1** (`MQ-135 AO = GPIO 4 [ADC1_CH3]`, `LDR = GPIO 1 [ADC1_CH0]`), place `DHT11` on `GPIO 21` (avoiding internal SPI flash and octal PSRAM buses), and assign `MQ-135 DO = GPIO 5`, `Buzzer = GPIO 12`, `LED = GPIO 13`.
+- **Decision:** Standardize all active hardware and PlatformIO environments (`desk_buddy_s3`, `01_dht_s3`, `02_mq135_s3`) exclusively on **ESP32-S3 DevKitC-1** (`BOARD_ESP32_S3=1`, native USB CDC). Assign both analog sensors strictly to **ADC1** (`MQ-135 AO = GPIO 4 [ADC1_CH3]`, `LDR = GPIO 1 [ADC1_CH0]`), place `DHT11` on `GPIO 21` (avoiding internal SPI flash and octal PSRAM buses), and assign `MQ-135 DO = GPIO 5`, `Buzzer = GPIO 12`, `LED = GPIO 13`.
 - **Consequences:**
   - *Positive:* Zero Wi-Fi/ADC contention, factory-calibrated `analogReadMilliVolts()` accuracy, single-cable USB-C CDC flashing/debugging, and unambiguous hardware documentation.
   - *Trade-off:* Classic ESP32 pinouts are retired from active guides and preserved only in historical release notes.
@@ -148,7 +149,7 @@ sequenceDiagram
 
 | Quality Attribute | Architectural Mechanism |
 | :--- | :--- |
-| **Reliability & Resilience** | Wi-Fi/MQTT auto-reconnect, DHT11 `NaN` skip guard, NTP-to-uptime fallback, `FileStore` automatic fallback, and `bridge/simulate.py` stdout fallback |
+| **Reliability & Resilience** | Wi-Fi/MQTT auto-reconnect, DHT11 boot prime (`primeDhtSensor`), `2.5s` non-blocking sampler (`serviceDht`), `60s` LKG cache & `0.0` stale fallback (keeping `airRaw`/`lightRaw` uninterrupted), NTP-to-uptime fallback, `FileStore` automatic fallback, and `bridge/simulate.py` stdout fallback |
 | **Testability** | Shared contract module (`shared/telemetry.py`) verified by `6` automated `pytest` suites (`shared/test_flow.py`) independent of physical hardware |
 | **Observability** | Structured `115200` baud Serial diagnostics (warmup countdown, Wi-Fi/MQTT state, command receipt) plus `/api/health` and `/api/alerts` |
 | **Extensibility** | Topic scheme `deskbuddy/<nodeId>/telemetry` and `nodeId` payload field are already structured to scale from `node1` to multi-desk deployments |

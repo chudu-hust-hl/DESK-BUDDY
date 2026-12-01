@@ -37,7 +37,7 @@
 - **Talking Points:**
   - Analog sensors sit strictly on **ADC1**: `MQ-135 AO` on `GPIO 4` (`ADC1_CH3`) and `LDR` on `GPIO 1` (`ADC1_CH0`).
   - `MQ-135` combines a `30s` heater warmup (`MQ135_WARMUP_MS=30000`), factory-calibrated `analogReadMilliVolts(4)`, and an instant active-LOW hardware comparator override on `GPIO 5` (`airRaw = 4095`).
-  - `DHT11` (`GPIO 21`) skips publish on `NaN`; Buzzer (`GPIO 12`) and LED (`GPIO 13`) run via a non-blocking `millis()` state machine.
+  - `DHT11` (`GPIO 21`) uses `primeDhtSensor()` on boot, a non-blocking `2500 ms` `serviceDht()` sampler (`0–50 °C` / `5–100 %RH`), a `60s` LKG cache, and `0.0` stale fallback so `airRaw`/`lightRaw` never drop; Buzzer (`GPIO 12`) and LED (`GPIO 13`) remain strictly MQTT command-driven via the non-blocking `millis()` state machine (`hot`/`humid` alerts are evaluated in the backend/dashboard).
 
 ### Slide 4 — Data Contract & Dual Storage (`1:00`)
 - **Key Message:** Strict validation at the ingestion boundary and zero-friction persistence.
@@ -52,7 +52,7 @@
   3. Trigger `{"break": true}` from `/break` so the panel hears the ESP32-S3 3-beep chime (`GPIO 12`).
 
 ### Slide 6 — Verification & Engineering Trade-Offs (`1:00`)
-- **Key Message:** Proven through automated testing (`6` pytest suites in `shared/test_flow.py`) and hardware bench tests (`02_mq135_s3`).
+- **Key Message:** Proven through automated testing (`6` pytest suites in `shared/test_flow.py`) and standalone ESP32-S3 hardware bench tests (`01_dht_s3`, `02_mq135_s3`).
 - **Talking Point:** Highlight the built-in CLI simulator (`bridge/simulate.py`) that enables full CI testing and offline demo resilience without touching application code.
 
 ### Slide 7 — Roadmap & Conclusion (`0:30`)
@@ -69,7 +69,7 @@
 | **Does the buzzer block MQTT telemetry while beeping?** | No. `serviceActuators()` uses a non-blocking `millis()` state machine for both the 6-step `break` chime (`{120, 100, 120, 100, 200, 150}` ms) and timed `buzzer` pulses (`100–10000 ms`), keeping `PubSubClient::loop()` responsive. |
 | **What happens if MongoDB or Wi-Fi/NTP fails during operation?** | Three built-in fallbacks: (1) unset `MONGO_URI` switches seamlessly to rolling `FileStore` (`2000` records); (2) if NTP fails (`time < 1700000000`), firmware uses uptime `millis()/1000`; (3) if the MQTT broker is down, Flask returns HTTP `503` and `bridge/simulate.py` degrades gracefully to `stdout`. |
 | **Why HTTP polling (3s) on the frontend instead of WebSockets?** | Telemetry arrives every `5s`. Polling `/api/latest` and `/api/history?limit=40` every `3s` keeps the Flask backend stateless, simplifies debugging with `curl`, and guarantees <3s visual latency with negligible overhead. |
-| **How do you prevent bad sensor data from corrupting charts?** | Two layers: firmware skips publishing when DHT11 returns `NaN`, and `shared/telemetry.py` validates every numeric bound before writing to storage—verified by `shared/test_flow.py`. |
+| **How do you prevent bad sensor data from corrupting charts?** | Two layers: firmware rejects `NaN` and out-of-range DHT11 samples (`0–50 °C`, `5–100 %RH`) in `serviceDht()`, serving a `60s` LKG cache or `0.0` fallback so `airRaw`/`lightRaw` continue uninterrupted, and `shared/telemetry.py` validates every numeric bound before writing to storage—verified by `shared/test_flow.py`. |
 
 ---
 

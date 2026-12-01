@@ -32,6 +32,13 @@ bool breakActive = false;
 int breakStep = 0;
 unsigned long breakNext = 0;
 
+float lastValidTempC = DHT_FALLBACK_TEMP_C;
+float lastValidHumidity = DHT_FALLBACK_HUM_PCT;
+unsigned long lastDhtSuccessMs = 0;
+unsigned long lastDhtSampleMs = 0;
+int dhtFailStreak = 0;
+bool hasValidDhtSample = false;
+
 const int BREAK_STEPS[] = {120, 100, 120, 100, 200, 150};
 const int BREAK_STEP_COUNT = 6;
 
@@ -231,11 +238,78 @@ int readAirQuality() {
 #endif
 }
 
+bool isValidDhtSample(float tempC, float humidity) {
+  return !isnan(tempC) && !isnan(humidity) &&
+         tempC >= DHT_TEMP_MIN_C && tempC <= DHT_TEMP_MAX_C &&
+         humidity >= DHT_HUM_MIN_PCT && humidity <= DHT_HUM_MAX_PCT;
+}
+
+bool readAndUpdateDht(bool forceRead) {
+  float humidity = dht.readHumidity(forceRead);
+  float tempC = dht.readTemperature(false, forceRead);
+  if (isValidDhtSample(tempC, humidity)) {
+    lastValidTempC = tempC;
+    lastValidHumidity = humidity;
+    lastDhtSuccessMs = millis();
+    hasValidDhtSample = true;
+    dhtFailStreak = 0;
+    return true;
+  }
+  dhtFailStreak++;
+  Serial.print("[DHT11] ");
+  Serial.print((isnan(tempC) || isnan(humidity)) ? "Read failed (NaN)" : "Out-of-range sample");
+  Serial.print(", streak=");
+  Serial.println(dhtFailStreak);
+  return false;
+}
+
+void primeDhtSensor() {
+  for (int attempt = 1; attempt <= DHT_BOOT_MAX_RETRIES; attempt++) {
+    if (readAndUpdateDht(true)) {
+      lastDhtSampleMs = millis();
+      Serial.print("[DHT11] Boot prime OK on attempt ");
+      Serial.println(attempt);
+      return;
+    }
+    if (attempt < DHT_BOOT_MAX_RETRIES) {
+      delay(DHT_BOOT_RETRY_DELAY_MS);
+    }
+  }
+  lastDhtSampleMs = millis();
+  Serial.println("[DHT11] Boot prime exhausted; continuing with fallback until sensor recovers");
+}
+
+void serviceDht() {
+  unsigned long now = millis();
+  if (now - lastDhtSampleMs < DHT_SAMPLE_MS) {
+    return;
+  }
+  lastDhtSampleMs = now;
+  readAndUpdateDht(false);
+}
+
+void resolveDhtTelemetry(float& tempC, float& humidity) {
+  unsigned long ageMs = millis() - lastDhtSuccessMs;
+  if (hasValidDhtSample && ageMs <= DHT_CACHE_MAX_AGE_MS) {
+    tempC = lastValidTempC;
+    humidity = lastValidHumidity;
+    if (dhtFailStreak > 0) {
+      Serial.print("[DHT11] Using LKG cache, ageMs=");
+      Serial.println(ageMs);
+    }
+    return;
+  }
+  Serial.println("[DHT11] offline/stale, using 0.0 fallback");
+  tempC = DHT_FALLBACK_TEMP_C;
+  humidity = DHT_FALLBACK_HUM_PCT;
+}
+
 void publishTelemetry() {
-  float humidity = dht.readHumidity();
-  float tempC = dht.readTemperature();
   int airRaw = readAirQuality();
   int lightRaw = analogRead(LDR_PIN);
+  float tempC = DHT_FALLBACK_TEMP_C;
+  float humidity = DHT_FALLBACK_HUM_PCT;
+  resolveDhtTelemetry(tempC, humidity);
 
   Serial.print("airRaw=");
   Serial.print(airRaw);
@@ -249,10 +323,6 @@ void publishTelemetry() {
   Serial.print(" lightRaw=");
   Serial.println(lightRaw);
 
-  if (isnan(humidity) || isnan(tempC)) {
-    Serial.println("Skip publish: DHT11 read failed");
-    return;
-  }
   Serial.print("tempC=");
   Serial.print(tempC, 1);
   Serial.print(" humidity=");
@@ -295,6 +365,7 @@ void setup() {
   analogSetPinAttenuation(MQ135_AO_PIN, ADC_11db);
   analogSetPinAttenuation(LDR_PIN, ADC_11db);
   delay(2000);
+  primeDhtSensor();
   connectWifi();
   if (WiFi.status() == WL_CONNECTED) {
     syncClock();
@@ -307,6 +378,7 @@ void loop() {
   connectMqtt();
   mqtt.loop();
   serviceActuators();
+  serviceDht();
   unsigned long now = millis();
   if (now - lastPublish >= PUBLISH_MS) {
     lastPublish = now;

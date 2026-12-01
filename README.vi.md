@@ -10,8 +10,8 @@
 
 Desk Buddy giải quyết bài toán theo dõi chất lượng không gian học tập và làm việc (nhiệt độ, độ ẩm, chất lượng không khí tương đối, cường độ ánh sáng) kết hợp cơ chế nhắc nghỉ chủ động bằng còi báo (buzzer) và đèn trạng thái (LED) trên bàn làm việc.
 
-- **Thu thập dữ liệu biên thời gian thực:** Bo mạch **ESP32-S3 DevKitC-1** đọc 3 cảm biến (`DHT11`, `MQ-135` kép AO/DO, `LDR`) và gửi bản tin JSON lên topic `deskbuddy/node1/telemetry` mỗi `5000 ms` (`5 giây`).
-- **Điều khiển hai chiều không chặn (Non-blocking):** Giao diện web hoặc REST API gửi lệnh `buzzer`, `led`, `break` qua topic `deskbuddy/node1/cmd` mà không làm treo vòng lặp đọc cảm biến.
+- **Thu thập dữ liệu biên thời gian thực:** Bo mạch **ESP32-S3 DevKitC-1** đọc 3 cảm biến (`DHT11` với lấy mẫu nền `2500 ms`, bộ đệm LKG `60s` và dự phòng `0.0`, `MQ-135` kép AO/DO, `LDR`) và gửi bản tin JSON lên topic `deskbuddy/node1/telemetry` mỗi `5000 ms` (`5 giây`).
+- **Điều khiển hai chiều không chặn (Non-blocking):** Giao diện web hoặc REST API gửi lệnh `buzzer`, `led`, `break` qua topic `deskbuddy/node1/cmd` mà không làm treo vòng lặp đọc cảm biến. Còi báo (`GPIO 12`) và LED (`GPIO 13`) chỉ kích hoạt theo lệnh MQTT; các cảnh báo nhiệt/ẩm (`hot`/`humid`) được đánh giá tại backend và dashboard.
 - **Lưu trữ linh hoạt không phụ thuộc hạ tầng:** Tự động sử dụng `MongoStore` khi cấu hình `MONGO_URI`, hoặc dự phòng bằng `FileStore` (`data/telemetry.jsonl`, tự động giữ tối đa `2000` bản ghi mới nhất) khi vận hành cục bộ.
 - **Chế độ mô phỏng tích hợp:** Trình mô phỏng `bridge/simulate.py` cho phép kiểm thử toàn bộ luồng dữ liệu, ngưỡng cảnh báo và giao diện web mà không cần cắm phần cứng thật.
 
@@ -44,16 +44,16 @@ flowchart LR
 
 ## 3. Tóm tắt phần cứng (ESP32-S3 DevKitC-1)
 
-Tài liệu và mã nguồn firmware hiện tại chuẩn hóa duy nhất trên **ESP32-S3 DevKitC-1** (`board = esp32-s3-devkitc-1`, môi trường PlatformIO mặc định `desk_buddy_s3`).
+Tài liệu và mã nguồn firmware hiện tại chuẩn hóa duy nhất trên **ESP32-S3 DevKitC-1** (`board = esp32-s3-devkitc-1`) với 3 môi trường PlatformIO: `desk_buddy_s3` (mặc định), `01_dht_s3` (kiểm thử DHT11) và `02_mq135_s3` (kiểm thử MQ-135).
 
 | Linh kiện | Macro (`config.h`) | Chân ESP32-S3 | Giao tiếp / Kênh | Ghi chú kỹ thuật |
 | :--- | :--- | :--- | :--- | :--- |
-| **DHT11** (Nhiệt độ & Độ ẩm) | `DHTPIN` | `GPIO 21` | Digital (1-Wire) | Nguồn `3V3`, điện trở kéo lên `10kΩ` lên `3V3`; tránh bus SPI flash nội bộ |
+| **DHT11** (Nhiệt độ & Độ ẩm) | `DHTPIN` | `GPIO 21` | Digital (1-Wire) | Nguồn `3V3`, kéo lên `10kΩ`; `primeDhtSensor()` (3 lần), `serviceDht()` (`2500 ms`), LKG `60s`, fallback `0.0` |
 | **MQ-135 AO** (Khí/Chất lượng không khí) | `MQ135_AO_PIN` | `GPIO 4` | `ADC1_CH3` (12-bit) | Không xung đột Wi-Fi RF; đọc mV hiệu chuẩn sau `MQ135_WARMUP_MS = 30000` ms |
 | **MQ-135 DO** (Ngưỡng cứng LM393) | `MQ135_DO_PIN` | `GPIO 5` | Digital Input | Tích cực mức thấp (`LOW`); ghi đè tức thời `airRaw = 4095` |
 | **LDR** (Quang trở ánh sáng) | `LDR_PIN` | `GPIO 1` | `ADC1_CH0` (12-bit) | Cầu phân áp `3V3 -> LDR -> GPIO 1 -> 10kΩ -> GND`; tránh octal PSRAM |
-| **Active Buzzer** (Còi báo) | `BUZZER_PIN` | `GPIO 12` | Digital Output | Tích cực mức cao (`HIGH`); hỗ trợ lệnh `buzzer` và `break` (3 tiếng bíp) |
-| **Status LED** (Đèn trạng thái) | `LED_PIN` | `GPIO 13` | Digital Output | Tích cực mức cao (`HIGH`) qua điện trở hạn dòng `220Ω` xuống `GND` |
+| **Active Buzzer** (Còi báo) | `BUZZER_PIN` | `GPIO 12` | Digital Output | Tích cực mức cao (`HIGH`); chỉ điều khiển qua MQTT (`buzzer`, `break`) |
+| **Status LED** (Đèn trạng thái) | `LED_PIN` | `GPIO 13` | Digital Output | Tích cực mức cao (`HIGH`) qua điện trở `220Ω`; chỉ điều khiển qua MQTT (`led`) |
 
 Xem sơ đồ đấu dây chi tiết, quy trình hiệu chuẩn và PlatformIO tại [02-hardware-and-platformio.md](./docs/vi/02-hardware-and-platformio.md).
 
@@ -126,7 +126,7 @@ Truy cập [Trung tâm Tài liệu (docs/README.md)](./docs/README.md) hoặc m�
 | # | Tài liệu tiếng Việt | Bản tiếng Anh tương đương | Nội dung chính |
 | :---: | :--- | :--- | :--- |
 | 01 | [Khởi chạy & Cài đặt](./docs/vi/01-getting-started.md) | [01-getting-started.md](./docs/en/01-getting-started.md) | Yêu cầu hệ thống, cài đặt Python/Node, chạy mô phỏng & phần cứng |
-| 02 | [Phần cứng & PlatformIO](./docs/vi/02-hardware-and-platformio.md) | [02-hardware-and-platformio.md](./docs/en/02-hardware-and-platformio.md) | BOM, sơ đồ chân ESP32-S3, nạp firmware, bench-test MQ-135 |
+| 02 | [Phần cứng & PlatformIO](./docs/vi/02-hardware-and-platformio.md) | [02-hardware-and-platformio.md](./docs/en/02-hardware-and-platformio.md) | BOM, sơ đồ chân ESP32-S3, nạp firmware, bench-test DHT11 & MQ-135 |
 | 03 | [Kịch bản Demo & Vận hành](./docs/vi/03-demo-and-operations-runbook.md) | [03-demo-and-operations-runbook.md](./docs/en/03-demo-and-operations-runbook.md) | Checklist trước demo, kịch bản 5 phút, xử lý sự cố & bảo mật |
 | 04 | [Tham chiếu API & MQTT](./docs/vi/04-api-and-mqtt-reference.md) | [04-api-and-mqtt-reference.md](./docs/en/04-api-and-mqtt-reference.md) | Hợp đồng MQTT, chuẩn hóa dữ liệu, 5 endpoint REST & CLI |
 | 05 | [Kiến trúc & Quyết định (ADR)](./docs/vi/05-architecture-and-adr.md) | [05-architecture-and-adr.md](./docs/en/05-architecture-and-adr.md) | Sơ đồ ngữ cảnh, luồng tuần tự, ADR-001/002/003 |

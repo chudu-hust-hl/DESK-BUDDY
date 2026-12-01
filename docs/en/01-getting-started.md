@@ -119,10 +119,10 @@ When you are ready to replace the simulator with physical **ESP32-S3 DevKitC-1**
    pio device monitor -b 115200
    ```
 5. **Observe Startup Sequence on Serial (`115200` baud):**
-   - `1s` USB CDC wait + `2s` pre-network settle.
+   - `1s` USB CDC wait + `2s` pre-network settle, followed by `primeDhtSensor()` (up to `3` attempts spaced `1200 ms` apart on `GPIO 21`).
    - Wi-Fi `WIFI_STA` association and NTP sync (`pool.ntp.org`, `time.nist.gov`).
-   - MQTT connection as `deskbuddy-node1` subscribing to `deskbuddy/node1/cmd`.
-   - `30s` MQ-135 heater warmup countdown (`MQ135_WARMUP_MS = 30000`) while publishing telemetry every `5000 ms`.
+   - MQTT connection as `deskbuddy-node1` subscribing to `deskbuddy/node1/cmd` (Buzzer `GPIO 12` and LED `GPIO 13` remain strictly MQTT command-driven).
+   - `30s` MQ-135 heater warmup countdown (`MQ135_WARMUP_MS = 30000`) while publishing telemetry every `5000 ms` (with `serviceDht()` sampling every `2500 ms`, `60s` LKG cache, and `0.0` stale fallback).
 
 ---
 

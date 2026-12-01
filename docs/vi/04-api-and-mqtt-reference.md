@@ -34,8 +34,8 @@ Hệ thống sử dụng hai topic cố định cho nút mặc định `node1` (
 | :--- | :--- | :--- | :--- |
 | `nodeId` | `string` | Không rỗng | Định danh nút cảm biến (mặc định `"node1"`) |
 | `ts` | `int` | Unix UTC hoặc uptime | Dấu thời gian Unix giây (NTP) hoặc `millis()/1000` nếu chưa đồng bộ NTP (`< 1700000000`) |
-| `tempC` | `float` | `[-40, 80]` | Nhiệt độ môi trường (°C, làm tròn 1 chữ số thập phân) |
-| `humidity` | `float` | `[0, 100]` | Độ ẩm tương đối (% RH, làm tròn 1 chữ số thập phân) |
+| `tempC` | `float` | `[-40, 80]` | Nhiệt độ môi trường (°C, làm tròn 1 chữ số thập phân; từ `DHT11` trên `GPIO 21`, dùng `60s` LKG cache hoặc `0.0` fallback khi quá hạn để không rơi `airRaw`/`lightRaw`) |
+| `humidity` | `float` | `[0, 100]` | Độ ẩm tương đối (% RH, làm tròn 1 chữ số thập phân; từ `DHT11` trên `GPIO 21`, dùng `60s` LKG cache hoặc `0.0` fallback khi quá hạn) |
 | `airRaw` | `int` | `[0, 4095]` | Giá trị ADC 12-bit tương đối chưa hiệu chuẩn ppm (**càng cao = không khí càng kém**) |
 | `lightRaw` | `int` | `[0, 4095]` | Giá trị ADC 12-bit từ cầu phân áp LDR (**càng cao = ánh sáng càng mạnh**) |
 
@@ -170,8 +170,8 @@ Trả về cảnh báo đang hoạt động, lịch sử cảnh báo gần đây
 Phát lệnh điều khiển thiết bị chấp hành xuống topic `deskbuddy/node1/cmd`.
 
 - **Thân yêu cầu (JSON):** Chấp nhận ít nhất một trong các khóa hợp lệ:
-  - `buzzer` (`boolean`): Kích xung còi báo trên `GPIO 12`, kèm `ms` tùy chọn (mặc định `800`, kẹp trong `[100, 10000]`).
-  - `led` (`boolean`): Bật (`HIGH`) hoặc tắt (`LOW`) đèn LED trên `GPIO 13`.
+  - `buzzer` (`boolean`): Chỉ điều khiển qua lệnh MQTT — kích xung còi báo trên `GPIO 12`, kèm `ms` tùy chọn (mặc định `800`, kẹp trong `[100, 10000]`).
+  - `led` (`boolean`): Chỉ điều khiển qua lệnh MQTT — bật (`HIGH`) hoặc tắt (`LOW`) đèn LED trên `GPIO 13`.
   - `break` (`boolean`): Khi `true`, kích hoạt chuỗi 3 tiếng bíp nhắc nghỉ giải lao (`{120, 100, 120, 100, 200, 150}` ms).
 - **Mã phản hồi:**
   - `200 OK`: `{"ok": true, "topic": "deskbuddy/node1/cmd", "command": {"buzzer": true, "ms": 800}}`
