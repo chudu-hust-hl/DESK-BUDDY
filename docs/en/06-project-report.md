@@ -28,7 +28,7 @@ The edge node is built on **ESP32-S3 DevKitC-1** (`board = esp32-s3-devkitc-1`, 
 
 | Peripheral | GPIO | Interface | Firmware Behavior |
 | :--- | :--- | :--- | :--- |
-| **DHT11** | `GPIO 21` | Digital (`10 kΩ` pull-up to `3V3`) | 1-decimal `tempC` & `humidity`; `primeDhtSensor()` (3 boot retries), `serviceDht()` (`2500 ms`, `0–50 °C` / `20–90 %RH`), `60s` LKG cache, `0.0` stale fallback (never drops `airRaw`/`lightRaw`) |
+| **DHT11** | `GPIO 21` | Digital (`10 kΩ` pull-up to `3V3`) | 1-decimal `tempC` & `humidity`; `primeDhtSensor()` (3 boot retries), `serviceDht()` (`2500 ms`, `0–50 °C` / `5–100 %RH`), `60s` LKG cache, `0.0` stale fallback (never drops `airRaw`/`lightRaw`) |
 | **MQ-135 AO** | `GPIO 4` | `ADC1_CH3` (12-bit, `ADC_11db`) | `analogReadMilliVolts(4)` scaled to `[0, 4095]` after `30s` warmup (`MQ135_WARMUP_MS=30000`) |
 | **MQ-135 DO** | `GPIO 5` | Digital Input (active LOW) | LM393 comparator override forcing `airRaw = 4095` immediately |
 | **LDR** | `GPIO 1` | `ADC1_CH0` (`3V3->LDR->GPIO1->10k->GND`) | 12-bit illuminance index `[0, 4095]` (higher = brighter) |
@@ -96,7 +96,7 @@ Built in `Frontend_Dashboard/` with **React `^18.2.0`**, **MUI `^5.10.5`**, **Ni
 | Validation Category | Test Method | Observed Outcome | Status |
 | :--- | :--- | :--- | :-: |
 | **Contract & API Test Suite** | `pytest -v shared/test_flow.py` (`6` suites) | Schema validation, boundary rejection, alerts, simulator payloads, `FileStore` + Flask roundtrip, and `clamp_limit` verified | **PASS** |
-| **DHT11 Serial Diagnostic & LKG Pipeline** | PlatformIO `01_dht_s3` (`GPIO 21`, `2000 ms` loop) + `desk_buddy_s3` (`primeDhtSensor`, `serviceDht`, `60s` LKG cache) | Logs `tempC`, `humidity`, `heatIndexC`, and `ok`/`fail` counters; validates `0–50 °C` / `20–90 %RH` and falls back to `0.0` after `60s` stale cache without dropping `airRaw`/`lightRaw` | **PASS** |
+| **DHT11 Serial Diagnostic & LKG Pipeline** | PlatformIO `01_dht_s3` (`GPIO 21`, `2000 ms` loop) + `desk_buddy_s3` (`primeDhtSensor`, `serviceDht`, `60s` LKG cache) | Logs `tempC`, `humidity`, `heatIndexC`, and `ok`/`fail` counters; validates `0–50 °C` / `5–100 %RH` and falls back to `0.0` after `60s` stale cache without dropping `airRaw`/`lightRaw` | **PASS** |
 | **MQ-135 Dual AO/DO & Warmup** | ESP32-S3 Serial monitor (`115200`) + LM393 trimpot test | `30s` warmup countdown logged; `analogReadMilliVolts(4)` scaled cleanly `[0, 4095]`; `GPIO 5 == LOW` forces `airRaw = 4095` | **PASS** |
 | **MQ-135 ADC Noise Bench** | PlatformIO `02_mq135_s3` (32-sample oversampling, `2ms` spacing, `1000ms` log) | Stable oversampled baseline voltage on ADC1 without Wi-Fi RF spikes *(verify `MQ135_PIN` macro vs `GPIO 4`)* | **PASS** |
 | **LDR Illuminance Response** | Hand-cover & desk-lamp test on `GPIO 1` (`ADC1_CH0`) | Covered reading drops `<= 400` (`dark` alert active); lit desk reads `> 1500` (alert clears) | **PASS** |

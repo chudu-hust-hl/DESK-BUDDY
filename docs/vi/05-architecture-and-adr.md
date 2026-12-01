@@ -87,7 +87,7 @@ sequenceDiagram
 ### Vòng lặp Thực thi Firmware (`firmware/desk_buddy/desk_buddy.cpp`)
 
 - **Khởi tạo an toàn (`setup()`):** Khởi động `Serial.begin(115200)`, chờ `1s` ổn định USB CDC, cấu hình `analogReadResolution(12)` và suy hao `ADC_11db` cho `GPIO 4` và `GPIO 1`, chờ `2s` ổn định điện áp, chạy `primeDhtSensor()` (`DHT_BOOT_MAX_RETRIES = 3`, giãn cách `DHT_BOOT_RETRY_DELAY_MS = 1200` ms) trước khi bật Wi-Fi (`WIFI_STA`).
-- **Thu thập DHT11 không chặn & Chịu lỗi (`serviceDht()` + `resolveDhtTelemetry()`):** Trong `loop()`, `serviceDht()` lấy mẫu mỗi `DHT_SAMPLE_MS = 2500` ms, kiểm chuẩn `!isnan` và dải vật lý (`0–50 °C`, `20–90 %RH`), lưu vào bộ nhớ đệm LKG tối đa `DHT_CACHE_MAX_AGE_MS = 60000` ms (`60 giây`), và dự phòng `0.0` (`DHT_FALLBACK_TEMP_C`, `DHT_FALLBACK_HUM_PCT`) khi cảm biến ngoại tuyến/quá hạn để dữ liệu `MQ-135` và `LDR` luôn được gửi đều mỗi `5000 ms`.
+- **Thu thập DHT11 không chặn & Chịu lỗi (`serviceDht()` + `resolveDhtTelemetry()`):** Trong `loop()`, `serviceDht()` lấy mẫu mỗi `DHT_SAMPLE_MS = 2500` ms, kiểm chuẩn `!isnan` và dải vật lý (`0–50 °C`, `5–100 %RH`), lưu vào bộ nhớ đệm LKG tối đa `DHT_CACHE_MAX_AGE_MS = 60000` ms (`60 giây`), và dự phòng `0.0` (`DHT_FALLBACK_TEMP_C`, `DHT_FALLBACK_HUM_PCT`) khi cảm biến ngoại tuyến/quá hạn để dữ liệu `MQ-135` và `LDR` luôn được gửi đều mỗi `5000 ms`.
 - **Tự phục hồi kết nối:** Tự động kết nối lại Wi-Fi nếu rớt mạng, đồng bộ NTP (`pool.ntp.org`, `time.nist.gov`) có dự phòng `millis()/1000` khi `time < 1700000000`, và tự động đăng ký lại `deskbuddy/node1/cmd` ngay sau khi kết nối lại MQTT với Client ID `deskbuddy-node1`.
 - **Cơ cấu chấp hành không chặn (`serviceActuators()`):** Thay vì dùng `delay()` làm treo vòng lặp MQTT, firmware duy trì bộ máy trạng thái dựa trên `millis()` và **chỉ kích hoạt theo lệnh MQTT (`deskbuddy/node1/cmd`)** — các cảnh báo DHT11 (`hot`/`humid`) được đánh giá ở backend/dashboard, không tự bật còi cục bộ:
   - Lệnh `break`: Chạy tuần tự mảng `BREAK_STEPS = {120, 100, 120, 100, 200, 150}` ms (3 tiếng bíp ngắn ngắt quãng).
@@ -127,6 +127,6 @@ sequenceDiagram
 
 ## 5. Thuộc tính Chất lượng & Khả năng Mở rộng
 
-- **Độ tin cậy (Reliability):** Chuỗi thu thập DHT11 chịu lỗi (`primeDhtSensor()` 3 lần thử, `serviceDht()` `2500 ms`, kiểm chuẩn `0–50 °C` / `20–90 %RH`, bộ đệm LKG `60s` và dự phòng `0.0` giúp không gián đoạn dữ liệu `MQ-135`/`LDR`); kiểm chuẩn chặt giá trị biên trong `shared/telemetry.py`; tự kết nối lại Wi-Fi và MQTT; dự phòng dấu thời gian `millis()/1000` khi mất NTP.
+- **Độ tin cậy (Reliability):** Chuỗi thu thập DHT11 chịu lỗi (`primeDhtSensor()` 3 lần thử, `serviceDht()` `2500 ms`, kiểm chuẩn `0–50 °C` / `5–100 %RH`, bộ đệm LKG `60s` và dự phòng `0.0` giúp không gián đoạn dữ liệu `MQ-135`/`LDR`); kiểm chuẩn chặt giá trị biên trong `shared/telemetry.py`; tự kết nối lại Wi-Fi và MQTT; dự phòng dấu thời gian `millis()/1000` khi mất NTP.
 - **Khả năng kiểm thử (Testability):** Toàn bộ hợp đồng dữ liệu, logic cảnh báo, mô phỏng và vòng lặp API được phủ bởi 6 bộ kiểm thử tự động trong `shared/test_flow.py`.
 - **Khả năng mở rộng đa nút (Multi-Node Readiness):** Cấu trúc topic `deskbuddy/<nodeId>/telemetry` và trường `nodeId` trong payload cho phép mở rộng lên nhiều bàn làm việc (`node2`, `node3`,...) bằng cách đăng ký wildcard `deskbuddy/+/telemetry` ở `subscriber.py` và thêm bộ lọc `nodeId` ở REST API.

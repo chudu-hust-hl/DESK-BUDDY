@@ -5,7 +5,7 @@
 ## System Summary
 - **Active Hardware Target:** ESP32-S3 DevKitC-1 ONLY (`board = esp32-s3-devkitc-1`, PlatformIO envs `desk_buddy_s3`, `01_dht_s3`, and `02_mq135_s3`).
 - **Pinout (`firmware/desk_buddy/config.h`):**
-  - `DHT11` (`DHTPIN`): `GPIO 21` (3V3 + 10kΩ pull-up; `primeDhtSensor()` 3x`1200 ms` boot prime, `serviceDht()` `2500 ms` sampler, `0–50 °C` / `20–90 %RH` bounds, `60s` LKG cache, `0.0` stale fallback so `airRaw`/`lightRaw` never drop)
+  - `DHT11` (`DHTPIN`): `GPIO 21` (3V3 + 10kΩ pull-up; `primeDhtSensor()` 3x`1200 ms` boot prime, `serviceDht()` `2500 ms` sampler, `0–50 °C` / `5–100 %RH` bounds, `60s` LKG cache, `0.0` stale fallback so `airRaw`/`lightRaw` never drop)
   - `MQ-135 AO` (`MQ135_AO_PIN`): `GPIO 4` (`ADC1_CH3`, 12-bit `ADC_11db`, `30s` warmup `MQ135_WARMUP_MS=30000`, `analogReadMilliVolts`)
   - `MQ-135 DO` (`MQ135_DO_PIN`): `GPIO 5` (active-LOW LM393 comparator override -> `airRaw = 4095`)
   - `LDR` (`LDR_PIN`): `GPIO 1` (`ADC1_CH0`, divider `3V3 -> LDR -> GPIO 1 -> 10kΩ -> GND`)
@@ -36,7 +36,7 @@
 - [platformio.ini](./platformio.ini): ESP32-S3 PlatformIO build environments (`desk_buddy_s3`, `01_dht_s3`, `02_mq135_s3`)
 - [firmware/desk_buddy/config.h](./firmware/desk_buddy/config.h): Hardware GPIO definitions and DHT11/MQ-135 timing/cache constants
 - [firmware/desk_buddy/desk_buddy.cpp](./firmware/desk_buddy/desk_buddy.cpp): `primeDhtSensor()`, `serviceDht()` (`60s` LKG cache + `0.0` fallback), MQ-135/LDR sampling, NTP sync, MQTT loop, MQTT command-driven `serviceActuators()`
-- [firmware/01_dht_serial/01_dht_serial.cpp](./firmware/01_dht_serial/01_dht_serial.cpp): Standalone ESP32-S3 `GPIO 21` DHT11 Serial diagnostic (`0–50 °C` / `20–90 %RH`, `heatIndexC`, `ok`/`fail` counters every `2000 ms`)
+- [firmware/01_dht_serial/01_dht_serial.cpp](./firmware/01_dht_serial/01_dht_serial.cpp): Standalone ESP32-S3 `GPIO 21` DHT11 Serial diagnostic (`0–50 °C` / `5–100 %RH`, `heatIndexC`, `ok`/`fail` counters every `2000 ms`)
 - [firmware/02_mq135_gpio4/02_mq135_gpio4.cpp](./firmware/02_mq135_gpio4/02_mq135_gpio4.cpp): Standalone 32-sample MQ-135 oversampling bench test (note `#define MQ135_PIN 8` caveat)
 - [shared/telemetry.py](./shared/telemetry.py): Contract schema, validation ranges, alert evaluation
 - [shared/store.py](./shared/store.py): `MongoStore` and `FileStore` persistence implementations

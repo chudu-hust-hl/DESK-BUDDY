@@ -14,13 +14,13 @@
 constexpr unsigned long SAMPLE_INTERVAL_MS = 2000;
 constexpr float DHT_TEMP_MIN_C = 0.0f;
 constexpr float DHT_TEMP_MAX_C = 50.0f;
-constexpr float DHT_HUM_MIN_PCT = 20.0f;
-constexpr float DHT_HUM_MAX_PCT = 90.0f;
+constexpr float DHT_HUM_MIN_PCT = 5.0f;
+constexpr float DHT_HUM_MAX_PCT = 100.0f;
 
 DHT dht(DHTPIN, DHTTYPE);
 
 /**
- * Validate DHT11 reading against NaN and datasheet physical bounds (0-50 C, 20-90 %).
+ * Validate DHT11 reading against NaN and physical bounds (0-50 C, 5-100 %).
  */
 bool isValidDhtSample(float tempC, float humidity) {
   if (isnan(tempC) || isnan(humidity)) {

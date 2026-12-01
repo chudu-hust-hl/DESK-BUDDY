@@ -67,7 +67,7 @@ raw = (mv * 4095 + 1650) / 3300; // kẹp trong khoảng [0, 4095]
 - **Chuỗi thu thập DHT11 chịu lỗi (`firmware/desk_buddy/config.h` & `desk_buddy.cpp`):**
   1. **Mồi khởi động lạnh (`primeDhtSensor()`):** Ngay sau khi ổn định nguồn trong `setup()`, firmware thử đọc tối đa `DHT_BOOT_MAX_RETRIES = 3` lần (giãn cách `DHT_BOOT_RETRY_DELAY_MS = 1200` ms) để nạp mẫu hợp lệ đầu tiên trước khi kết nối Wi-Fi/MQTT.
   2. **Lấy mẫu nền không chặn (`serviceDht()`):** Trong `loop()`, firmware đọc DHT11 mỗi `DHT_SAMPLE_MS = 2500` ms (tách biệt khỏi chu kỳ gửi `PUBLISH_MS = 5000` ms).
-  3. **Kiểm chuẩn dải vật lý (`isValidDhtSample()`):** Từ chối mọi mẫu `NaN` hoặc nằm ngoài dải datasheet của DHT11 (`0–50 °C` theo `DHT_TEMP_MIN_C`/`DHT_TEMP_MAX_C` và `20–90 %RH` theo `DHT_HUM_MIN_PCT`/`DHT_HUM_MAX_PCT`).
+  3. **Kiểm chuẩn dải vật lý (`isValidDhtSample()`):** Từ chối mọi mẫu `NaN` hoặc nằm ngoài dải datasheet của DHT11 (`0–50 °C` theo `DHT_TEMP_MIN_C`/`DHT_TEMP_MAX_C` và `5–100 %RH` theo `DHT_HUM_MIN_PCT`/`DHT_HUM_MAX_PCT`).
   4. **Bộ nhớ đệm LKG `60s` (`DHT_CACHE_MAX_AGE_MS = 60000` ms):** Khi cảm biến lỗi đọc tạm thời, `resolveDhtTelemetry()` giữ lại giá trị hợp lệ gần nhất (Last-Known-Good) trong tối đa `60 giây`.
   5. **Dự phòng `0.0` khi ngoại tuyến/quá hạn:** Nếu cảm biến chưa từng đọc thành công hoặc LKG đã quá `60 giây`, firmware gửi `0.0` (`DHT_FALLBACK_TEMP_C = 0.0f`, `DHT_FALLBACK_HUM_PCT = 0.0f`) để **không bao giờ làm rớt dữ liệu `MQ-135` (`airRaw`) và `LDR` (`lightRaw`)** trên mỗi chu kỳ `5000 ms`.
 - **Cơ cấu chấp hành chỉ điều khiển qua MQTT:** Còi báo (`GPIO 12`) và LED (`GPIO 13`) chỉ phản hồi lệnh từ topic `deskbuddy/node1/cmd` (`buzzer`, `led`, `break`). Các cảnh báo DHT11 (`hot` khi `tempC >= 32`, `humid` khi `humidity >= 80`) được đánh giá tại tầng backend/dashboard, không tự động kích còi cục bộ trên ESP32-S3.
@@ -104,7 +104,7 @@ Tệp `platformio.ini` tại thư mục gốc định nghĩa cấu hình chuẩn
 | Môi trường PlatformIO | Bộ lọc mã nguồn (`build_src_filter`) | Mục đích sử dụng |
 | :--- | :--- | :--- |
 | `[env:desk_buddy_s3]` *(mặc định)* | `+<desk_buddy/*.cpp>` | Firmware sản xuất đầy đủ: đọc 3 cảm biến (`primeDhtSensor` + `serviceDht` + `60s` LKG/`0.0` fallback), Wi-Fi, NTP, MQTT 2 chiều, điều khiển non-blocking |
-| `[env:01_dht_s3]` | `+<01_dht_serial/*.cpp>` | Chương trình bench-test độc lập cho DHT11 trên `GPIO 21` (trễ `ARDUINO_USB_CDC_ON_BOOT`, kiểm tra `!isnan` và dải `0–50 °C` / `20–90 %RH`, in `tempC`, `humidity`, `heatIndexC`, bộ đếm `ok`/`fail` mỗi `2000 ms`) |
+| `[env:01_dht_s3]` | `+<01_dht_serial/*.cpp>` | Chương trình bench-test độc lập cho DHT11 trên `GPIO 21` (trễ `ARDUINO_USB_CDC_ON_BOOT`, kiểm tra `!isnan` và dải `0–50 °C` / `5–100 %RH`, in `tempC`, `humidity`, `heatIndexC`, bộ đếm `ok`/`fail` mỗi `2000 ms`) |
 | `[env:02_mq135_s3]` | `+<02_mq135_gpio4/*.cpp>` | Chương trình bench-test riêng cho cảm biến MQ-135 (lấy mẫu quá mức 32 mẫu, giãn cách `2 ms`, in log mỗi `1000 ms`) |
 
 > **Lưu ý quan trọng về Bench-test (`02_mq135_gpio4.cpp`):** Tệp `firmware/02_mq135_gpio4/02_mq135_gpio4.cpp` hiện đang khai báo `#define MQ135_PIN 8` trong mã nguồn. Khi chạy môi trường `pio run -e 02_mq135_s3`, bạn cần **kiểm tra dây cắm vào `GPIO 8` hoặc sửa macro thành `#define MQ135_PIN 4`** để khớp với sơ đồ chân chính thức (`GPIO 4` / `ADC1_CH3`).
@@ -133,7 +133,7 @@ pio device monitor -e desk_buddy_s3 -b 115200
 
 ### Chạy Kiểm thử DHT11 Độc lập (`01_dht_s3`)
 
-Môi trường `[env:01_dht_s3]` (`firmware/01_dht_serial/01_dht_serial.cpp`) dùng `DHTPIN = 21` trên ESP32-S3 (có `delay(1000)` cho `ARDUINO_USB_CDC_ON_BOOT`), kiểm chuẩn `!isnan` và dải vật lý `0–50 °C` / `20–90 %RH`, đồng thời in `tempC`, `humidity`, `heatIndexC` cùng bộ đếm `ok`/`fail` mỗi `2000 ms`:
+Môi trường `[env:01_dht_s3]` (`firmware/01_dht_serial/01_dht_serial.cpp`) dùng `DHTPIN = 21` trên ESP32-S3 (có `delay(1000)` cho `ARDUINO_USB_CDC_ON_BOOT`), kiểm chuẩn `!isnan` và dải vật lý `0–50 °C` / `5–100 %RH`, đồng thời in `tempC`, `humidity`, `heatIndexC` cùng bộ đếm `ok`/`fail` mỗi `2000 ms`:
 
 ```bash
 pio run -e 01_dht_s3 -t upload

@@ -1,12 +1,12 @@
 # DHT11 Sensor Implementation (`DESK-BUDDY` — ESP32-S3)
 
 ## Goal
-Implement and verify a standalone ESP32-S3 DHT11 diagnostic environment (`[env:01_dht_s3]`) and harden DHT11 acquisition in the main `desk_buddy` firmware (`GPIO 21`) with bounded retries, physical range validation (`0–50 °C`, `20–90 %RH`), a `60s` Last-Known-Good (LKG) cache, and `0.0` stale fallback so MQ-135 and LDR telemetry never drops.
+Implement and verify a standalone ESP32-S3 DHT11 diagnostic environment (`[env:01_dht_s3]`) and harden DHT11 acquisition in the main `desk_buddy` firmware (`GPIO 21`) with bounded retries, physical range validation (`0–50 °C`, `5–100 %RH`), a `60s` Last-Known-Good (LKG) cache, and `0.0` stale fallback so MQ-135 and LDR telemetry never drops.
 
 ## Confirmed Architectural Decisions
 - **Scope:** Standalone `[env:01_dht_s3]` + Hardened `desk_buddy` main firmware.
 - **Hardware & Wiring:** 3-pin DHT11 PCB module on ESP32-S3 `GPIO 21` (`3V3`, `GND`, onboard `10 kΩ` pull-up).
-- **Fault Tolerance:** Bounded cold-boot prime (`3` retries), non-blocking `2500 ms` sampler (`serviceDht()`), range guard (`0–50 °C`, `20–90 %RH`), `60s` LKG cache, and `0.0` stale/uninitialized fallback.
+- **Fault Tolerance:** Bounded cold-boot prime (`3` retries), non-blocking `2500 ms` sampler (`serviceDht()`), range guard (`0–50 °C`, `5–100 %RH`), `60s` LKG cache, and `0.0` stale/uninitialized fallback.
 - **Actuators:** Telemetry-only on ESP32-S3 (LED `GPIO 13` and Buzzer `GPIO 12` remain MQTT command-driven).
 - **Verification:** PlatformIO compilation (`01_dht_s3`, `desk_buddy_s3`, `02_mq135_s3`), `pytest shared/test_flow.py`, and live USB flash + Serial Monitor capture.
 

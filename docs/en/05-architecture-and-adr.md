@@ -104,7 +104,7 @@ sequenceDiagram
 2. **Cooperative `loop()` Scheduling:**
    - Maintains Wi-Fi and MQTT connections with automatic reconnect and command-topic resubscription.
    - Calls `serviceActuators()` on every iteration using `millis()` deadlines—never calling `delay()` during buzzer pulses (`100–10000 ms`) or the 6-step `break` chime (`{120, 100, 120, 100, 200, 150}` ms). Both Buzzer (`GPIO 12`) and LED (`GPIO 13`) remain strictly MQTT command-driven (`deskbuddy/node1/cmd`); DHT11 threshold alerts (`hot`/`humid`) are evaluated in the backend/dashboard, not locally on the buzzer.
-   - Calls `serviceDht()` non-blockingly every `DHT_SAMPLE_MS = 2500` ms to sample DHT11 (`GPIO 21`) and validate `!isnan` plus `0–50 °C` / `20–90 %RH` bounds.
+   - Calls `serviceDht()` non-blockingly every `DHT_SAMPLE_MS = 2500` ms to sample DHT11 (`GPIO 21`) and validate `!isnan` plus `0–50 °C` / `5–100 %RH` bounds.
    - Every `PUBLISH_MS = 5000` ms, invokes `resolveDhtTelemetry()` (returning the `60s` LKG cached reading under `DHT_CACHE_MAX_AGE_MS = 60000` or `0.0` fallback via `DHT_FALLBACK_TEMP_C`/`DHT_FALLBACK_HUM_PCT` if offline/stale), runs `readAirQuality()` (checking `GPIO 5 == LOW` first, logging warmup countdown while `millis() < 30000`, then converting `analogReadMilliVolts(4)`), reads LDR on `GPIO 1`, and publishes JSON to `deskbuddy/node1/telemetry` so MQ-135 (`airRaw`) and LDR (`lightRaw`) telemetry are never dropped.
 
 ### Storage Lifecycle (`shared/store.py`)

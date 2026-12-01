@@ -97,7 +97,7 @@ The firmware in `firmware/desk_buddy/desk_buddy.cpp` configures the ADC during `
 ### DHT11 & LDR Behavior
 - **DHT11 (`GPIO 21`) Hardened Acquisition Pipeline:**
   - **Cold-Boot Prime (`primeDhtSensor()`):** Retries up to `DHT_BOOT_MAX_RETRIES = 3` times (`DHT_BOOT_RETRY_DELAY_MS = 1200` ms apart) during `setup()` so initial telemetry has a valid sample when possible.
-  - **Non-Blocking Background Sampler (`serviceDht()`):** Polls every `DHT_SAMPLE_MS = 2500` ms inside `loop()` and validates `!isnan` alongside datasheet physical bounds (`0–50 °C` via `DHT_TEMP_MIN_C`/`DHT_TEMP_MAX_C`, `20–90 %RH` via `DHT_HUM_MIN_PCT`/`DHT_HUM_MAX_PCT`).
+  - **Non-Blocking Background Sampler (`serviceDht()`):** Polls every `DHT_SAMPLE_MS = 2500` ms inside `loop()` and validates `!isnan` alongside datasheet physical bounds (`0–50 °C` via `DHT_TEMP_MIN_C`/`DHT_TEMP_MAX_C`, `5–100 %RH` via `DHT_HUM_MIN_PCT`/`DHT_HUM_MAX_PCT`).
   - **60s LKG Cache & `0.0` Stale Fallback (`resolveDhtTelemetry()`):** On transient read failures, telemetry uses the Last-Known-Good (LKG) sample for up to `DHT_CACHE_MAX_AGE_MS = 60000` ms (`60s`). If the sensor stays offline or stale beyond `60s`, firmware falls back to `0.0` (`DHT_FALLBACK_TEMP_C`, `DHT_FALLBACK_HUM_PCT`) so MQ-135 (`airRaw`) and LDR (`lightRaw`) telemetry are never dropped.
   - **Actuator Ownership:** Buzzer (`GPIO 12`) and LED (`GPIO 13`) remain strictly MQTT command-driven (`deskbuddy/node1/cmd`); DHT11 threshold alerts (`hot`, `humid`) are evaluated in the backend/dashboard rather than triggered locally on the buzzer.
 - **LDR (`GPIO 1`):** Wired as `3V3 -> LDR -> GPIO 1 -> 10 kΩ -> GND`, so brighter light decreases LDR resistance and raises `lightRaw` (`0–4095`, higher = brighter; dark alert triggers at `lightRaw <= 400`).
@@ -123,7 +123,7 @@ The firmware in `firmware/desk_buddy/desk_buddy.cpp` configures the ADC during `
 | Environment | Source Filter | Purpose |
 | :--- | :--- | :--- |
 | `desk_buddy_s3` *(default)* | `+<desk_buddy/*.cpp>` | Production Desk Buddy firmware (hardened DHT11 pipeline, MQ-135 AO/DO, LDR, MQTT, NTP, command-driven actuators) |
-| `01_dht_s3` | `+<01_dht_serial/*.cpp>` | Standalone ESP32-S3 DHT11 Serial diagnostic (`GPIO 21`, `0–50 °C` / `20–90 %RH` validation, `heatIndexC`, `ok`/`fail` counters every `2000 ms`) |
+| `01_dht_s3` | `+<01_dht_serial/*.cpp>` | Standalone ESP32-S3 DHT11 Serial diagnostic (`GPIO 21`, `0–50 °C` / `5–100 %RH` validation, `heatIndexC`, `ok`/`fail` counters every `2000 ms`) |
 | `02_mq135_s3` | `+<02_mq135_gpio4/*.cpp>` | Standalone 32-sample oversampling MQ-135 ADC noise/jitter bench test |
 
 ---
@@ -143,7 +143,7 @@ The firmware in `firmware/desk_buddy/desk_buddy.cpp` configures the ADC during `
    ```
 
 ### Running the Standalone DHT11 Diagnostic (`01_dht_s3`)
-Use `firmware/01_dht_serial/01_dht_serial.cpp` to verify DHT11 wiring on `GPIO 21` without Wi-Fi or MQTT. It applies the `ARDUINO_USB_CDC_ON_BOOT` `1000 ms` USB CDC delay plus a `2000 ms` stabilization delay, validates `!isnan` and `0–50 °C` / `20–90 %RH` bounds, and logs `tempC`, `humidity`, `heatIndexC`, and `ok`/`fail` counters every `2000 ms`:
+Use `firmware/01_dht_serial/01_dht_serial.cpp` to verify DHT11 wiring on `GPIO 21` without Wi-Fi or MQTT. It applies the `ARDUINO_USB_CDC_ON_BOOT` `1000 ms` USB CDC delay plus a `2000 ms` stabilization delay, validates `!isnan` and `0–50 °C` / `5–100 %RH` bounds, and logs `tempC`, `humidity`, `heatIndexC`, and `ok`/`fail` counters every `2000 ms`:
 ```bash
 pio run -e 01_dht_s3 -t upload
 pio device monitor -b 115200
