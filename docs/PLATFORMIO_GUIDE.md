@@ -1,8 +1,8 @@
-# Hướng dẫn Kỹ thuật & Thực thi Firmware với VS Code và PlatformIO
+# Hướng dẫn Kỹ thuật & Thực thi Firmware với Antigravity IDE / VS Code và PlatformIO
 
 Tài liệu này cung cấp:
 1. **Chi tiết các thay đổi kiến trúc phần cứng & firmware** liên quan đến việc di dời chân DHT11 sang GPIO 27 và tích hợp cảm biến MQ-135 trên GPIO 4 (hỗ trợ cả 2 chế độ Analog AO và Digital DO).
-2. **Hướng dẫn từng bước thực thi** biên dịch, nạp và kiểm tra board ESP32 trên **Visual Studio Code** sử dụng tiện ích mở rộng **PlatformIO IDE**.
+2. **Hướng dẫn từng bước thực thi** biên dịch, nạp và kiểm tra board ESP32 trên **Antigravity IDE** (hoặc Visual Studio Code) sử dụng tiện ích mở rộng **PlatformIO IDE**.
 
 ---
 
@@ -47,17 +47,28 @@ Sau đợt refactor và tối ưu hóa hệ thống, các chân GPIO trên ESP32
 
 ---
 
-## Phần 2. Hướng dẫn thực thi với VS Code & PlatformIO
+## Phần 2. Hướng dẫn thực thi với Antigravity IDE / VS Code & PlatformIO
 
 Thay vì sử dụng Arduino IDE truyền thống (dễ thiếu thư viện và khó quản lý cấu hình), dự án đã tích hợp sẵn file cấu hình chuẩn **`platformio.ini`** ở thư mục gốc.
 
-### 2.1 Chuẩn bị môi trường
+> **Dành cho người dùng Antigravity IDE:**
+> Antigravity IDE được xây dựng trên nền tảng mã nguồn mở của VS Code (Code-OSS). Do đó, toàn bộ hệ sinh thái Extension, cấu hình `platformio.ini`, phím tắt (`Cmd + Shift + X`, `Cmd + Shift + P`) và Terminal tích hợp đều tương thích 100%.
 
-1. **Cài đặt Visual Studio Code**: Tải và cài đặt từ trang chủ [code.visualstudio.com](https://code.visualstudio.com/).
-2. **Cài đặt tiện ích mở rộng PlatformIO IDE**:
-   - Mở VS Code, nhấn tổ hợp phím `Ctrl + Shift + X` (hoặc `Cmd + Shift + X` trên macOS) để mở bảng **Extensions**.
-   - Tìm kiếm từ khóa `PlatformIO IDE`.
-   - Nhấn **Install** và đợi VS Code tự động tải bộ công cụ PlatformIO Core (mất khoảng 1-3 phút). Khởi động lại VS Code nếu được yêu cầu.
+### 2.1 Chuẩn bị môi trường trên Antigravity IDE
+
+1. **Cài đặt tiện ích mở rộng PlatformIO IDE trong Antigravity**:
+   - Trong Antigravity IDE, nhấn tổ hợp phím `Cmd + Shift + X` (macOS) hoặc `Ctrl + Shift + X` (Windows/Linux) để mở bảng **Extensions** ở thanh bên trái.
+   - Gõ tìm kiếm `PlatformIO IDE`.
+   - Nhấn **Install**. Antigravity IDE sẽ tự động cài đặt extension và thiết lập PlatformIO Core (`pio`) ngầm (thường lưu tại `~/.platformio/penv/bin/pio`).
+   - Sau khi cài xong, reload lại cửa sổ nếu Antigravity hiển thị thông báo yêu cầu Restart/Reload.
+
+2. **Cách dự phòng / Dùng Terminal tích hợp của Antigravity (Rất nhanh & ổn định)**:
+   - Nếu bạn muốn dùng trực tiếp lệnh trong cửa sổ Terminal dưới đáy của Antigravity IDE (`Ctrl + \``):
+     ```bash
+     pip3 install -U platformio
+     ```
+   - Lệnh này cài đặt công cụ dòng lệnh `pio` trực tiếp vào môi trường Python máy của bạn.
+
 3. **Cài đặt Driver USB-to-UART cho ESP32**:
    - Tùy loại chip nạp trên board ESP32 của bạn:
      - Chip **CP2102 / CP2104**: Tải driver [Silicon Labs CP210x](https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers).

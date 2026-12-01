@@ -63,9 +63,9 @@ Buổi này báo cáo bài toán, kiến trúc và lý do lựa chọn. Chưa de
 
 ## 4:30 Choosing the board
 
-**Trên slide.** Choice: ESP32. Why: Wi-Fi on the chip. LDR on ADC1 (GPIO 35) still reads while Wi-Fi is on; MQ-135 on GPIO 4 (DO/AO); DHT11 on GPIO 27. Alternative: Uno, ESP8266, Raspberry Pi.
+**Trên slide.** Choice: ESP32. Why: Wi-Fi on the chip. ADC1 still reads while Wi-Fi is on. Alternative: Uno, ESP8266, Raspberry Pi. Chân 34 và 35.
 
-**Nói.** Chọn ESP32 vì Wi-Fi nằm trên chip. LDR vào GPIO 35 (ADC1) đọc độc lập khi Wi-Fi bật. MQ135 vào GPIO 4 (hỗ trợ chân số DO tránh xung đột ADC2 với Wi-Fi hoặc analog AO). DHT11 chuyển sang chân số GPIO 27 với pull-up 10k.
+**Nói.** Chọn ESP32 vì Wi-Fi nằm trên chip và vẫn đọc được ADC khi Wi-Fi bật. MQ135 vào GPIO 34, LDR vào GPIO 35. Hai chân này thuộc ADC1.
 
 **Vì sao không chọn phương án kia.**
 
@@ -90,7 +90,7 @@ Buổi này báo cáo bài toán, kiến trúc và lý do lựa chọn. Chưa de
 - `buzzer` cùng `ms` kêu một nhịp. `ms` từ 100 đến 10000.
 - `led` bật hoặc tắt.
 
-**Nếu được hỏi chân.** DHT11 dữ liệu GPIO 27, nguồn 3V3, kéo lên 10k. MQ135 tín hiệu vào GPIO 4 (hỗ trợ chân số DO cảnh báo ngưỡng hoặc AO). LDR theo mạch 3V3, LDR, GPIO 35, 10k, GND. Còi GPIO 25. LED GPIO 26 qua trở 220 ohm.
+**Nếu được hỏi chân.** DHT11 dữ liệu GPIO 4, nguồn 3V3, kéo lên 10k. LDR theo mạch 3V3, LDR, GPIO 35, 10k, GND. Còi GPIO 25. LED GPIO 26 qua trở 220 ohm.
 
 ## 6:20 Choosing the software
 

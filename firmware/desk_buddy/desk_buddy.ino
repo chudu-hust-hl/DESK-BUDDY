@@ -3,9 +3,9 @@
 // Contract: shared/contract.json
 //   publish deskbuddy/node1/telemetry
 //   subscribe deskbuddy/node1/cmd
-// DHT11 sensor data migrated to GPIO 27.
-// MQ-135 air quality sensor connected to GPIO 4 (ESP32 ADC2_CH0 / DO).
-// LDR ambient light sensor connected to GPIO 35 (ADC1_CH7).
+// Hardware Pin Architecture:
+//   - ESP32-S3: DHT11=GPIO 21, MQ-135 AO=GPIO 4 (ADC1_CH3), MQ-135 DO=GPIO 5, LDR=GPIO 1 (ADC1_CH0), Buzzer=GPIO 12, LED=GPIO 13
+//   - Classic ESP32: DHT11=GPIO 27, MQ-135=GPIO 4 (ADC2_CH0), LDR=GPIO 35 (ADC1_CH7), Buzzer=GPIO 25, LED=GPIO 26
 
 #include <WiFi.h>
 #include <PubSubClient.h>
@@ -13,14 +13,7 @@
 #include "DHT.h"
 #include "config.h"
 
-#define DHTPIN 27
-#define DHTTYPE DHT11
-#define MQ135_PIN 4
-#define LDR_PIN 35
-#define BUZZER_PIN 25
-#define LED_PIN 26
-
-// Set MQ135_DIGITAL_MODE to 1 if using MQ-135 D0 pin instead of AO pin
+// Set MQ135_DIGITAL_MODE to 1 if using MQ-135 D0 pin instead of AO pin on classic ESP32
 #ifndef MQ135_DIGITAL_MODE
 #define MQ135_DIGITAL_MODE 0
 #endif
@@ -193,10 +186,38 @@ unsigned long currentTs() {
 }
 
 int readAirQuality() {
-#if MQ135_DIGITAL_MODE
+#if BOARD_ESP32_S3
+  // 1. Dual-mode support: DO active-LOW digital threshold on GPIO 5
+  // If gas concentration exceeds LM393 comparator potentiometer threshold, immediately trigger alert
+  if (digitalRead(MQ135_DO_PIN) == LOW) {
+    Serial.println("[MQ-135 S3] DO threshold ALERT: active-LOW gas trigger detected!");
+    return 4095;
+  }
+
+  // 2. Warmup tracking: 30-second initial stabilization period after boot
+  if (millis() < MQ135_WARMUP_MS) {
+    Serial.print("[MQ-135 S3] Sensor preheating/stabilizing: ");
+    Serial.print((MQ135_WARMUP_MS - millis()) / 1000);
+    Serial.println("s remaining");
+  }
+
+  // 3. Calibrated analog read via ADC1_CH3 on GPIO 4 (Zero Wi-Fi RF contention)
+  #if defined(ARDUINO_ARCH_ESP32)
+  uint32_t mv = analogReadMilliVolts(MQ135_AO_PIN);
+  int raw = (int)((mv * 4095UL + 1650UL) / 3300UL);
+  if (raw > 4095) raw = 4095;
+  if (raw < 0) raw = 0;
+  return raw;
+  #else
+  return analogRead(MQ135_AO_PIN);
+  #endif
+
+#else
+  // Classic ESP32 backward-compatible fallback
+  #if MQ135_DIGITAL_MODE
   // D0 active-low comparator output: LOW (0) indicates gas pollution threshold exceeded
   return (digitalRead(MQ135_PIN) == LOW) ? 4095 : 0;
-#else
+  #else
   static int lastAirRaw = 0;
   int raw = analogRead(MQ135_PIN);
   if (raw >= 0) {
@@ -206,6 +227,7 @@ int readAirQuality() {
   // ADC2 contention fallback when Wi-Fi driver occupies ADC2:
   // If digital pin is pulled LOW, report alert (4095); otherwise retain last valid reading
   return (digitalRead(MQ135_PIN) == LOW) ? 4095 : lastAirRaw;
+  #endif
 #endif
 }
 
@@ -217,6 +239,13 @@ void publishTelemetry() {
 
   Serial.print("airRaw=");
   Serial.print(airRaw);
+#if BOARD_ESP32_S3
+  #if defined(ARDUINO_ARCH_ESP32)
+  Serial.print(" (");
+  Serial.print(analogReadMilliVolts(MQ135_AO_PIN));
+  Serial.print(" mV)");
+  #endif
+#endif
   Serial.print(" lightRaw=");
   Serial.println(lightRaw);
 
@@ -250,14 +279,20 @@ void publishTelemetry() {
 
 void setup() {
   Serial.begin(115200);
+#if BOARD_ESP32_S3 && ARDUINO_USB_CDC_ON_BOOT
+  delay(1000); // Allow USB CDC to enumerate upon boot
+#endif
   dht.begin();
   pinMode(BUZZER_PIN, OUTPUT);
   pinMode(LED_PIN, OUTPUT);
-  pinMode(MQ135_PIN, INPUT);
+  pinMode(MQ135_AO_PIN, INPUT);
+#if BOARD_ESP32_S3
+  pinMode(MQ135_DO_PIN, INPUT);
+#endif
   digitalWrite(BUZZER_PIN, LOW);
   digitalWrite(LED_PIN, LOW);
   analogReadResolution(12);
-  analogSetPinAttenuation(MQ135_PIN, ADC_11db);
+  analogSetPinAttenuation(MQ135_AO_PIN, ADC_11db);
   analogSetPinAttenuation(LDR_PIN, ADC_11db);
   delay(2000);
   connectWifi();

@@ -5,3 +5,6 @@ __pycache__/
 .venv/
 Frontend_Dashboard/node_modules/
 Frontend_Dashboard/build/
+.pio/
+.cache/
+compile_commands.json

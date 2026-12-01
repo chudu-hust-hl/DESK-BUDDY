@@ -17,4 +17,4 @@ Thứ tự khoảng 5 phút:
 4. Vượt ngưỡng. Làm nóng, che sáng hoặc đưa `airRaw` qua 1800. Trang Cảnh báo hiện câu đang xảy ra. Ngưỡng nằm trong `shared/contract.json`.
 5. Nhắc nghỉ. Bấm Thử còi trên trang Nhắc nghỉ. ESP32 kêu ba nhịp vì nhận `{"break": true}` trên `deskbuddy/node1/cmd`. Nếu broker tắt, web vẫn đếm giờ và báo không gửi được lệnh.
 
-Điểm dễ gãy: Wi-Fi phòng lab chặn máy lạ, và ADC2 đọc sai khi Wi-Fi bật nếu dùng analog. Cảm biến MQ135 trên GPIO 4 (ADC2) được cấu hình fallback qua chân DO ngưỡng số khi Wi-Fi hoạt động. DHT11 nằm an toàn trên chân số GPIO 27. LDR trên GPIO 35 (ADC1).
+Điểm dễ gãy: Wi-Fi phòng lab chặn máy lạ, và ADC2 (GPIO 2, 12) đọc sai khi Wi-Fi bật. Demo dùng GPIO 34 và 35.
