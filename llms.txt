@@ -1,0 +1,64 @@
+# Desk Buddy
+
+> IoT workspace microclimate monitor and Pomodoro focus companion built on ESP32-S3 DevKitC-1, MQTT, Python/Flask, dual MongoDB/JSONL storage, and a React + MUI + Nivo dashboard.
+
+## System Summary
+- **Active Hardware Target:** ESP32-S3 DevKitC-1 ONLY (`board = esp32-s3-devkitc-1`, PlatformIO envs `desk_buddy_s3` and `02_mq135_s3`).
+- **Pinout (`firmware/desk_buddy/config.h`):**
+  - `DHT11` (`DHTPIN`): `GPIO 21` (3V3 + 10kΩ pull-up)
+  - `MQ-135 AO` (`MQ135_AO_PIN`): `GPIO 4` (`ADC1_CH3`, 12-bit `ADC_11db`, `30s` warmup `MQ135_WARMUP_MS=30000`, `analogReadMilliVolts`)
+  - `MQ-135 DO` (`MQ135_DO_PIN`): `GPIO 5` (active-LOW LM393 comparator override -> `airRaw = 4095`)
+  - `LDR` (`LDR_PIN`): `GPIO 1` (`ADC1_CH0`, divider `3V3 -> LDR -> GPIO 1 -> 10kΩ -> GND`)
+  - `Buzzer` (`BUZZER_PIN`): `GPIO 12` (Digital Output, active HIGH)
+  - `LED` (`LED_PIN`): `GPIO 13` (Digital Output, active HIGH via 220Ω resistor)
+- **MQTT Contract:**
+  - Telemetry (up, 5s, QoS 0): `deskbuddy/node1/telemetry` -> `{nodeId, ts, tempC, humidity, airRaw, lightRaw}`
+  - Commands (down): `deskbuddy/node1/cmd` -> `{buzzer, led, break, ms}`
+- **Alert Thresholds (`shared/telemetry.py`):**
+  - `hot`: `tempC >= 32` | `humid`: `humidity >= 80` | `air`: `airRaw >= 1800` | `dark`: `lightRaw <= 400`
+- **REST API (`backend/app.py`, port `5000`):**
+  - `GET /api/health`
+  - `GET /api/latest`
+  - `GET /api/history?limit=50` (clamped `1..500`)
+  - `GET /api/alerts`
+  - `POST /api/commands` (`buzzer`, `led`, `break`, `ms` in `100..10000`)
+- **Storage (`shared/store.py`):** MongoDB when `MONGO_URI` is set (`sensor.telemetry`), otherwise `FileStore` (`data/telemetry.jsonl`, latest `2000` records).
+- **Frontend (`Frontend_Dashboard/`, port `3000`):** React 18, MUI 5, Nivo Line, routes `/`, `/alerts`, `/break`, 3s polling.
+- **Tests:** `pytest -v shared/test_flow.py` (6 test suites).
+
+## Repository Entrypoints
+- [README.md](./README.md): English primary overview and Quick Start
+- [README.vi.md](./README.vi.md): Vietnamese mirror overview and Quick Start
+- [CHANGELOG.md](./CHANGELOG.md): Keep a Changelog history (Gen 1 -> Gen 3)
+- [docs/README.md](./docs/README.md): Bilingual Documentation Hub
+
+## Core Source Code
+- [platformio.ini](./platformio.ini): ESP32-S3 PlatformIO build environments (`desk_buddy_s3`, `02_mq135_s3`)
+- [firmware/desk_buddy/config.h](./firmware/desk_buddy/config.h): Hardware GPIO definitions and constants
+- [firmware/desk_buddy/desk_buddy.cpp](./firmware/desk_buddy/desk_buddy.cpp): Sensor sampling, NTP sync, MQTT loop, non-blocking actuator state machine
+- [firmware/02_mq135_gpio4/02_mq135_gpio4.cpp](./firmware/02_mq135_gpio4/02_mq135_gpio4.cpp): Standalone 32-sample MQ-135 oversampling bench test (note `#define MQ135_PIN 8` caveat)
+- [shared/telemetry.py](./shared/telemetry.py): Contract schema, validation ranges, alert evaluation
+- [shared/store.py](./shared/store.py): `MongoStore` and `FileStore` persistence implementations
+- [bridge/subscriber.py](./bridge/subscriber.py): MQTT telemetry ingestion bridge
+- [bridge/simulate.py](./bridge/simulate.py): CLI telemetry simulator (`--once`, `--alert`, `--gas-alert`, `--digital-air`, `--digital-clean`)
+- [backend/app.py](./backend/app.py): Flask REST API and MQTT command gateway
+- [shared/test_flow.py](./shared/test_flow.py): Automated pytest suite
+- [Frontend_Dashboard/](./Frontend_Dashboard/): React + MUI + Nivo real-time dashboard
+
+## English Documentation (`docs/en/`)
+- [docs/en/01-getting-started.md](./docs/en/01-getting-started.md): Prerequisites, Python setup, simulator, ESP32-S3 onboarding
+- [docs/en/02-hardware-and-platformio.md](./docs/en/02-hardware-and-platformio.md): BOM, ESP32-S3 pinout, calibration, PlatformIO & troubleshooting
+- [docs/en/03-demo-and-operations-runbook.md](./docs/en/03-demo-and-operations-runbook.md): Pre-demo checklist, 5-min demo script, fallback playbook, secrets hygiene
+- [docs/en/04-api-and-mqtt-reference.md](./docs/en/04-api-and-mqtt-reference.md): MQTT contract, storage, alert thresholds, Flask REST API, simulator CLI, env vars
+- [docs/en/05-architecture-and-adr.md](./docs/en/05-architecture-and-adr.md): Architecture diagrams, sequence flows, non-blocking lifecycle, ADR-001..003
+- [docs/en/06-project-report.md](./docs/en/06-project-report.md): Formal subsystem technical report and hardware validation log
+- [docs/en/07-presentation-guide.md](./docs/en/07-presentation-guide.md): 8-minute slide pacing, speaker notes, Q&A defense matrix
+
+## Vietnamese Documentation (`docs/vi/`)
+- [docs/vi/01-getting-started.md](./docs/vi/01-getting-started.md): Cài đặt ban đầu, giả lập và kết nối ESP32-S3
+- [docs/vi/02-hardware-and-platformio.md](./docs/vi/02-hardware-and-platformio.md): BOM, sơ đồ chân ESP32-S3, hiệu chuẩn, PlatformIO & xử lý sự cố
+- [docs/vi/03-demo-and-operations-runbook.md](./docs/vi/03-demo-and-operations-runbook.md): Danh mục kiểm tra demo, kịch bản 5 phút, ứng phó sự cố & bảo mật
+- [docs/vi/04-api-and-mqtt-reference.md](./docs/vi/04-api-and-mqtt-reference.md): Hợp đồng MQTT, lưu trữ, ngưỡng cảnh báo, Flask REST API, CLI & biến môi trường
+- [docs/vi/05-architecture-and-adr.md](./docs/vi/05-architecture-and-adr.md): Kiến trúc hệ thống, luồng tuần tự, vòng đời firmware & ADR-001..003
+- [docs/vi/06-project-report.md](./docs/vi/06-project-report.md): Báo cáo kỹ thuật theo 4 phân hệ và nhật ký đo đạc phần cứng
+- [docs/vi/07-presentation-guide.md](./docs/vi/07-presentation-guide.md): Dàn ý thuyết trình 8 phút, ghi chú diễn giả và bộ câu hỏi phản biện Q&A
