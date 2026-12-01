@@ -21,29 +21,50 @@
   },
   "pins": {
     "dht11Data": {
-      "gpio": 4,
+      "gpio": 27,
+      "gpioS3": 21,
       "bus": "digital",
-      "note": "Data to GPIO 4, 10k pull-up to 3V3. Power the module from 3V3."
+      "note": "Data to GPIO 27 on classic ESP32, 10k pull-up to 3V3. Power the module from 3V3. On ESP32-S3, relocated to GPIO 21 to avoid internal SPI flash conflict."
+    },
+    "mq135": {
+      "gpio": 4,
+      "gpioS3": 4,
+      "bus": "ADC2 / digital",
+      "busS3": "ADC1_CH3 / digital",
+      "doGpioS3": 5,
+      "note": "Connected to GPIO 4 (ESP32 ADC2_CH0 / DO). Hardware note on ADC2 / DO: ESP32 ADC2 is shared with the Wi-Fi subsystem and has hardware contention while Wi-Fi is transmitting. The node supports AO analog input (retaining last valid reading on contention) or DO digital comparator output (active-low threshold trigger mapped to 4095). On ESP32-S3, GPIO 4 is ADC1_CH3 which has zero Wi-Fi RF contention, and GPIO 5 serves as dedicated active-LOW DO threshold."
     },
     "mq135Ao": {
-      "gpio": 34,
-      "bus": "ADC1",
-      "note": "Analog out only. GPIO 34 is input-only and stays valid while Wi-Fi is on."
+      "gpio": 4,
+      "gpioS3": 4,
+      "bus": "ADC2",
+      "busS3": "ADC1_CH3",
+      "note": "Analog out connection to GPIO 4 (ESP32 ADC2_CH0). Subject to Wi-Fi contention on classic ESP32; on ESP32-S3, GPIO 4 is ADC1_CH3 with zero Wi-Fi contention."
+    },
+    "mq135Do": {
+      "gpio": 4,
+      "gpioS3": 5,
+      "bus": "digital",
+      "note": "Active-LOW digital comparator output from LM393. GPIO 4 on classic ESP32 (DO mode), GPIO 5 on ESP32-S3."
     },
     "ldrAo": {
       "gpio": 35,
+      "gpioS3": 1,
       "bus": "ADC1",
-      "note": "Divider: 3V3 - LDR - GPIO 35 - 10k - GND, so a brighter desk gives a higher ADC."
+      "busS3": "ADC1_CH0",
+      "note": "Divider: 3V3 - LDR - GPIO 35 (classic ESP32 ADC1_CH7) / GPIO 1 (ESP32-S3 ADC1_CH0) - 10k - GND, so a brighter desk gives a higher ADC. (GPIO 35 is replaced on S3 due to octal PSRAM conflict)."
     },
     "buzzer": {
       "gpio": 25,
+      "gpioS3": 12,
       "bus": "digital-out",
-      "note": "Active buzzer, high turns it on."
+      "note": "Active buzzer, high turns it on. GPIO 25 on classic ESP32, GPIO 12 on ESP32-S3."
     },
     "led": {
       "gpio": 26,
+      "gpioS3": 13,
       "bus": "digital-out",
-      "note": "LED through 220 ohm to GND."
+      "note": "LED through 220 ohm to GND. GPIO 26 on classic ESP32, GPIO 13 on ESP32-S3."
     }
   },
   "thresholds": {
