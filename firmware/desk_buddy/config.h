@@ -87,3 +87,44 @@
 #ifndef MQ135_WARMUP_MS
 #define MQ135_WARMUP_MS 30000
 #endif
+
+// DHT11 acquisition, validation, LKG cache, and fallback configuration
+#ifndef DHT_SAMPLE_MS
+#define DHT_SAMPLE_MS 2500
+#endif
+
+#ifndef DHT_BOOT_MAX_RETRIES
+#define DHT_BOOT_MAX_RETRIES 3
+#endif
+
+#ifndef DHT_BOOT_RETRY_DELAY_MS
+#define DHT_BOOT_RETRY_DELAY_MS 1200
+#endif
+
+#ifndef DHT_CACHE_MAX_AGE_MS
+#define DHT_CACHE_MAX_AGE_MS 60000
+#endif
+
+#ifndef DHT_TEMP_MIN_C
+#define DHT_TEMP_MIN_C 0.0f
+#endif
+
+#ifndef DHT_TEMP_MAX_C
+#define DHT_TEMP_MAX_C 50.0f
+#endif
+
+#ifndef DHT_HUM_MIN_PCT
+#define DHT_HUM_MIN_PCT 20.0f
+#endif
+
+#ifndef DHT_HUM_MAX_PCT
+#define DHT_HUM_MAX_PCT 90.0f
+#endif
+
+#ifndef DHT_FALLBACK_TEMP_C
+#define DHT_FALLBACK_TEMP_C 0.0f
+#endif
+
+#ifndef DHT_FALLBACK_HUM_PCT
+#define DHT_FALLBACK_HUM_PCT 0.0f
+#endif
