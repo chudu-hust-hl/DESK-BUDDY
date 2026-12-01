@@ -11,8 +11,8 @@
 **Desk Buddy** continuously monitors workspace microclimate conditions—temperature, relative humidity, air quality, and ambient light—from an **ESP32-S3 DevKitC-1** edge node and streams validated telemetry every 5 seconds over MQTT to a local or cloud backend. A React dashboard visualizes live KPIs, historical trends, threshold alerts, and an integrated Pomodoro focus timer that triggers physical buzzer and LED cues on the desk hardware.
 
 Key capabilities:
-- **Real-Time Edge Sensing:** DHT11 temperature/humidity, MQ-135 dual analog + comparator air-quality sensing (with 30-second heater warmup), and LDR ambient light level on zero-contention ADC1 channels.
-- **Bidirectional MQTT Control:** Non-blocking firmware actuator state machine (`break`, `buzzer`, `led`) controllable from the dashboard or REST API.
+- **Real-Time Edge Sensing:** Hardened DHT11 temperature/humidity acquisition (`primeDhtSensor`, `2.5s` `serviceDht` sampler, `60s` Last-Known-Good cache, and `0.0` stale fallback so air/light telemetry never drops), MQ-135 dual analog + comparator air-quality sensing (`30s` heater warmup), and LDR ambient light level on zero-contention ADC1 channels.
+- **Bidirectional MQTT Control:** Non-blocking firmware actuator state machine (`break`, `buzzer`, `led`) strictly MQTT command-driven via `deskbuddy/node1/cmd` (threshold alerts such as `hot`/`humid` are evaluated in the backend/dashboard, not locally on the buzzer).
 - **Dual-Mode Persistence:** Automatic switch between MongoDB (`MONGO_URI` set) and zero-dependency rolling JSONL file storage (`data/telemetry.jsonl`, 2,000-record retention).
 - **Hardware-Free Simulation:** Built-in CLI telemetry simulator (`bridge/simulate.py`) supporting nominal, alert, and hardware-comparator scenarios.
 
@@ -44,16 +44,16 @@ flowchart LR
 
 ## 3. Hardware Summary (ESP32-S3 DevKitC-1)
 
-All active firmware environments (`desk_buddy_s3`, `02_mq135_s3`) target **ESP32-S3 DevKitC-1** exclusively, keeping analog sensors on **ADC1** to avoid Wi-Fi RF contention and avoiding internal flash/PSRAM buses.
+All active firmware environments (`desk_buddy_s3`, `01_dht_s3`, `02_mq135_s3`) target **ESP32-S3 DevKitC-1** exclusively, keeping analog sensors on **ADC1** to avoid Wi-Fi RF contention and avoiding internal flash/PSRAM buses.
 
 | Component | Signal / Macro | ESP32-S3 GPIO | ADC / Mode | Electrical Notes |
 | :--- | :--- | :--- | :--- | :--- |
-| **DHT11** | `DHTPIN` | **GPIO 21** | Digital I/O | Powered from `3V3` with `10 kΩ` pull-up to `3V3` |
+| **DHT11** | `DHTPIN` | **GPIO 21** | Digital I/O | Powered from `3V3` with `10 kΩ` pull-up to `3V3`; `2.5s` sampler, `60s` LKG cache, `0.0` fallback |
 | **MQ-135 (Analog)** | `MQ135_AO_PIN` | **GPIO 4** | **ADC1_CH3** | 12-bit calibrated (`ADC_11db`), `30s` warmup (`MQ135_WARMUP_MS=30000`) |
 | **MQ-135 (Digital)** | `MQ135_DO_PIN` | **GPIO 5** | Digital Input | Active-LOW LM393 comparator override (`airRaw = 4095`) |
 | **LDR Module / Divider** | `LDR_PIN` | **GPIO 1** | **ADC1_CH0** | Voltage divider: `3V3 -> LDR -> GPIO 1 -> 10 kΩ -> GND` |
-| **Active Buzzer** | `BUZZER_PIN` | **GPIO 12** | Digital Output | Active HIGH; non-blocking pulses (`100–10000 ms`) |
-| **Status LED** | `LED_PIN` | **GPIO 13** | Digital Output | Active HIGH via `220 Ω` current-limiting resistor to `GND` |
+| **Active Buzzer** | `BUZZER_PIN` | **GPIO 12** | Digital Output | Active HIGH; strictly MQTT command-driven (`deskbuddy/node1/cmd`), non-blocking pulses (`100–10000 ms`) |
+| **Status LED** | `LED_PIN` | **GPIO 13** | Digital Output | Active HIGH via `220 Ω` resistor to `GND`; strictly MQTT command-driven (`deskbuddy/node1/cmd`) |
 
 > For full BOM, wiring diagrams, calibration math, and PlatformIO flashing steps, see [Hardware & PlatformIO Guide](./docs/en/02-hardware-and-platformio.md).
 

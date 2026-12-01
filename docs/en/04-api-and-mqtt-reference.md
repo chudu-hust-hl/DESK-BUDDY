@@ -31,8 +31,8 @@
 | :--- | :--- | :--- | :--- |
 | `nodeId` | `string` | — | Non-empty device identifier (default `"node1"`) |
 | `ts` | `integer` | Seconds | Unix UTC timestamp from NTP (`pool.ntp.org` / `time.nist.gov`), or fallback uptime `millis()/1000` when `time < 1700000000` |
-| `tempC` | `float` | `°C` (1 decimal) | Ambient temperature from DHT11 (`GPIO 21`) |
-| `humidity` | `float` | `%RH` (1 decimal) | Relative humidity from DHT11 (`GPIO 21`) |
+| `tempC` | `float` | `°C` (1 decimal) | Ambient temperature from DHT11 (`GPIO 21`; `60s` LKG cache or `0.0` stale fallback so `airRaw`/`lightRaw` never drop) |
+| `humidity` | `float` | `%RH` (1 decimal) | Relative humidity from DHT11 (`GPIO 21`; `60s` LKG cache or `0.0` stale fallback) |
 | `airRaw` | `integer` | `0–4095` | Uncalibrated relative MQ-135 ADC index (`GPIO 4`, higher = worse air; `4095` on `GPIO 5` DO LOW override) |
 | `lightRaw` | `integer` | `0–4095` | 12-bit LDR ADC reading (`GPIO 1`, higher = brighter) |
 
@@ -174,8 +174,8 @@ Publish a downstream actuator command to `deskbuddy/node1/cmd`.
 - **Request Body (`application/json`):**
   | Field | Type | Required | Constraints / Behavior |
   | :--- | :--- | :-: | :--- |
-  | `buzzer` | `boolean` | Optional* | Pulses `GPIO 12` for `ms` milliseconds |
-  | `led` | `boolean` | Optional* | Sets `GPIO 13` `HIGH` (`true`) or `LOW` (`false`) |
+  | `buzzer` | `boolean` | Optional* | Strictly MQTT command-driven: pulses `GPIO 12` for `ms` milliseconds |
+  | `led` | `boolean` | Optional* | Strictly MQTT command-driven: sets `GPIO 13` `HIGH` (`true`) or `LOW` (`false`) |
   | `break` | `boolean` | Optional* | Triggers non-blocking 3-beep Pomodoro break pattern (`{120, 100, 120, 100, 200, 150}` ms) |
   | `ms` | `integer` | Optional | Buzzer pulse duration, default `800`, clamped `[100, 10000]` |
   *\*At least one of `buzzer`, `led`, or `break` must be supplied.*

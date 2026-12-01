@@ -119,9 +119,9 @@ pio device monitor -e desk_buddy_s3 -b 115200
 ```
 
 4. **Quan sát Serial Monitor (`115200 baud`):**
-   - ESP32-S3 chờ `1s` khởi tạo USB CDC, thiết lập độ phân giải `12-bit` (`ADC_11db` trên `GPIO 4` và `GPIO 1`), kết nối Wi-Fi và đồng bộ thời gian NTP (`pool.ntp.org`, `time.nist.gov`).
-   - Kết nối MQTT với Client ID `deskbuddy-node1` và tự động đăng ký nhận lệnh trên `deskbuddy/node1/cmd`.
-   - Trong `30 giây` đầu (`MQ135_WARMUP_MS = 30000`), Serial ghi nhận tiến trình làm nóng đầu dò MQ-135 trước khi giá trị `airRaw` ổn định.
+   - ESP32-S3 chờ `1s` khởi tạo USB CDC và `2s` ổn định điện áp, sau đó chạy `primeDhtSensor()` (tối đa `3` lần thử, giãn cách `1200 ms` trên `GPIO 21`), thiết lập độ phân giải `12-bit` (`ADC_11db` trên `GPIO 4` và `GPIO 1`), kết nối Wi-Fi và đồng bộ thời gian NTP (`pool.ntp.org`, `time.nist.gov`).
+   - Kết nối MQTT với Client ID `deskbuddy-node1` và tự động đăng ký nhận lệnh trên `deskbuddy/node1/cmd` (Buzzer `GPIO 12` và LED `GPIO 13` chỉ điều khiển qua lệnh MQTT).
+   - Trong `30 giây` đầu (`MQ135_WARMUP_MS = 30000`), Serial ghi nhận tiến trình làm nóng đầu dò MQ-135 trước khi giá trị `airRaw` ổn định, trong khi gửi telemetry mỗi `5000 ms` (`serviceDht()` lấy mẫu mỗi `2500 ms`, `60s` LKG cache và `0.0` fallback khi lỗi).
 
 ---
 

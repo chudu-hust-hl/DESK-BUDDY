@@ -34,8 +34,8 @@ All pin assignments are defined in `firmware/desk_buddy/config.h` for `BOARD_ESP
 | **MQ-135 Analog** | `MQ135_AO_PIN` | **GPIO 4** | **ADC1_CH3** | `VCC -> 5V` (heater), `GND -> GND`, `AO -> GPIO 4` (keep `AO <= 3.3V`) |
 | **MQ-135 Digital** | `MQ135_DO_PIN` | **GPIO 5** | Digital Input | `DO -> GPIO 5` (active-LOW LM393 comparator output) |
 | **LDR Light** | `LDR_PIN` | **GPIO 1** | **ADC1_CH0** | Voltage divider: `3V3 -> LDR -> GPIO 1 -> 10 kΩ -> GND` |
-| **Active Buzzer** | `BUZZER_PIN` | **GPIO 12** | Digital Output | `+ -> GPIO 12` (active HIGH), `- -> GND` |
-| **Status LED** | `LED_PIN` | **GPIO 13** | Digital Output | `GPIO 13 -> 220 Ω -> LED Anode (+) -> Cathode (-) -> GND` |
+| **Active Buzzer** | `BUZZER_PIN` | **GPIO 12** | Digital Output | `+ -> GPIO 12` (active HIGH), `- -> GND`; strictly MQTT command-driven (`deskbuddy/node1/cmd`) |
+| **Status LED** | `LED_PIN` | **GPIO 13** | Digital Output | `GPIO 13 -> 220 Ω -> LED Anode (+) -> Cathode (-) -> GND`; strictly MQTT command-driven (`deskbuddy/node1/cmd`) |
 
 ### Wiring Schematic Overview
 
@@ -95,7 +95,11 @@ The firmware in `firmware/desk_buddy/desk_buddy.cpp` configures the ADC during `
    - `airRaw` is an **uncalibrated relative index** (`0–4095`, higher = worse air quality); dashboard alert triggers at `airRaw >= 1800`.
 
 ### DHT11 & LDR Behavior
-- **DHT11 (`GPIO 21`):** Read every `PUBLISH_MS = 5000` ms. If either temperature or humidity returns `NaN`, the cycle is skipped rather than publishing corrupt telemetry.
+- **DHT11 (`GPIO 21`) Hardened Acquisition Pipeline:**
+  - **Cold-Boot Prime (`primeDhtSensor()`):** Retries up to `DHT_BOOT_MAX_RETRIES = 3` times (`DHT_BOOT_RETRY_DELAY_MS = 1200` ms apart) during `setup()` so initial telemetry has a valid sample when possible.
+  - **Non-Blocking Background Sampler (`serviceDht()`):** Polls every `DHT_SAMPLE_MS = 2500` ms inside `loop()` and validates `!isnan` alongside datasheet physical bounds (`0–50 °C` via `DHT_TEMP_MIN_C`/`DHT_TEMP_MAX_C`, `20–90 %RH` via `DHT_HUM_MIN_PCT`/`DHT_HUM_MAX_PCT`).
+  - **60s LKG Cache & `0.0` Stale Fallback (`resolveDhtTelemetry()`):** On transient read failures, telemetry uses the Last-Known-Good (LKG) sample for up to `DHT_CACHE_MAX_AGE_MS = 60000` ms (`60s`). If the sensor stays offline or stale beyond `60s`, firmware falls back to `0.0` (`DHT_FALLBACK_TEMP_C`, `DHT_FALLBACK_HUM_PCT`) so MQ-135 (`airRaw`) and LDR (`lightRaw`) telemetry are never dropped.
+  - **Actuator Ownership:** Buzzer (`GPIO 12`) and LED (`GPIO 13`) remain strictly MQTT command-driven (`deskbuddy/node1/cmd`); DHT11 threshold alerts (`hot`, `humid`) are evaluated in the backend/dashboard rather than triggered locally on the buzzer.
 - **LDR (`GPIO 1`):** Wired as `3V3 -> LDR -> GPIO 1 -> 10 kΩ -> GND`, so brighter light decreases LDR resistance and raises `lightRaw` (`0–4095`, higher = brighter; dark alert triggers at `lightRaw <= 400`).
 
 ---
@@ -118,8 +122,9 @@ The firmware in `firmware/desk_buddy/desk_buddy.cpp` configures the ADC during `
 
 | Environment | Source Filter | Purpose |
 | :--- | :--- | :--- |
-| `desk_buddy_s3` *(default)* | `desk_buddy/*` | Production Desk Buddy firmware (all sensors, MQTT, NTP, non-blocking actuators) |
-| `02_mq135_s3` | `02_mq135_gpio4/*` | Standalone 32-sample oversampling MQ-135 ADC noise/jitter bench test |
+| `desk_buddy_s3` *(default)* | `+<desk_buddy/*.cpp>` | Production Desk Buddy firmware (hardened DHT11 pipeline, MQ-135 AO/DO, LDR, MQTT, NTP, command-driven actuators) |
+| `01_dht_s3` | `+<01_dht_serial/*.cpp>` | Standalone ESP32-S3 DHT11 Serial diagnostic (`GPIO 21`, `0–50 °C` / `20–90 %RH` validation, `heatIndexC`, `ok`/`fail` counters every `2000 ms`) |
+| `02_mq135_s3` | `+<02_mq135_gpio4/*.cpp>` | Standalone 32-sample oversampling MQ-135 ADC noise/jitter bench test |
 
 ---
 
@@ -136,6 +141,13 @@ The firmware in `firmware/desk_buddy/desk_buddy.cpp` configures the ADC during `
    pio run -e desk_buddy_s3 -t upload
    pio device monitor -b 115200
    ```
+
+### Running the Standalone DHT11 Diagnostic (`01_dht_s3`)
+Use `firmware/01_dht_serial/01_dht_serial.cpp` to verify DHT11 wiring on `GPIO 21` without Wi-Fi or MQTT. It applies the `ARDUINO_USB_CDC_ON_BOOT` `1000 ms` USB CDC delay plus a `2000 ms` stabilization delay, validates `!isnan` and `0–50 °C` / `20–90 %RH` bounds, and logs `tempC`, `humidity`, `heatIndexC`, and `ok`/`fail` counters every `2000 ms`:
+```bash
+pio run -e 01_dht_s3 -t upload
+pio device monitor -b 115200
+```
 
 ### Running the Standalone MQ-135 Noise Bench Test (`02_mq135_s3`)
 The bench test (`firmware/02_mq135_gpio4/02_mq135_gpio4.cpp`) collects 32 ADC samples spaced `2 ms` apart and logs averaged voltage/jitter every `1000 ms`.
@@ -155,9 +167,9 @@ pio device monitor -b 115200
 | Symptom | Likely Root Cause | Resolution |
 | :--- | :--- | :--- |
 | **No Serial output after upload** | USB-C cable plugged into UART port instead of native USB CDC port, or charge-only cable | Connect to the native USB-C port; verify `-D ARDUINO_USB_CDC_ON_BOOT=1` and wait `1s` after reset; open monitor at `115200` baud |
-| **`DHT11` returns `NaN` / telemetry skipped** | Missing `10 kΩ` pull-up resistor, loose `GPIO 21` jumper, or wrong `3V3`/`GND` polarity | Verify `GPIO 21` continuity and `10 kΩ` pull-up to `3V3`; reseat DHT11 power pins |
+| **`DHT11` returns `NaN` / falls back to `0.0`** | Missing `10 kΩ` pull-up resistor, loose `GPIO 21` jumper, or wrong `3V3`/`GND` polarity | Note `desk_buddy_s3` holds the `60s` LKG cache before falling back to `0.0` (so `airRaw`/`lightRaw` continue publishing). Flash `pio run -e 01_dht_s3 -t upload` to inspect `ok`/`fail` counters; verify `GPIO 21` continuity, `10 kΩ` pull-up to `3V3`, and reseat DHT11 power pins |
 | **`airRaw` stuck at `4095`** | MQ-135 `DO` (`GPIO 5`) is pulled `LOW` by an overly sensitive LM393 potentiometer | Turn the blue trimpot on the MQ-135 module until the onboard DO LED turns off in clean air, or verify `GPIO 5` is not shorted to `GND` |
 | **`airRaw` drifts during first 30s** | Normal SnO₂ heater thermal stabilization | Wait for `MQ135_WARMUP_MS = 30000` countdown to complete on Serial (full chemical burn-in takes longer on brand-new sensors) |
 | **`lightRaw` inverted (darker = higher)** | LDR and `10 kΩ` resistor swapped in voltage divider | Rewire strictly as `3V3 -> LDR -> GPIO 1 -> 10 kΩ -> GND` |
 | **MQTT fails to connect (`rc=-2`)** | Host firewall blocking `:1883`, wrong `MQTT_HOST` LAN IP in `secrets.h`, or Mosquitto bound to `127.0.0.1` only | Bind Mosquitto to `0.0.0.0:1883`, allow port `1883` in host firewall, and confirm ESP32-S3 is on the same 2.4 GHz subnet |
-| **Buzzer or LED unresponsive to commands** | Polarity reversed or MQTT client not subscribed to `deskbuddy/node1/cmd` | Verify `GPIO 12` (buzzer `+`), `GPIO 13` (`220 Ω` -> LED anode), and check Serial logs for incoming JSON command payloads |
+| **Buzzer or LED unresponsive to commands** | Polarity reversed or MQTT client not subscribed to `deskbuddy/node1/cmd` | Verify `GPIO 12` (buzzer `+`), `GPIO 13` (`220 Ω` -> LED anode), and check Serial logs for incoming JSON commands (both actuators are strictly MQTT command-driven via `deskbuddy/node1/cmd` and do not trigger locally on DHT11 alerts) |

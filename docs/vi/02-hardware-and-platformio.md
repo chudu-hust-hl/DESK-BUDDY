@@ -35,8 +35,8 @@ Toàn bộ định nghĩa chân được quản lý tập trung trong `firmware/
 | **MQ-135** | `DO` (Digital) | `MQ135_DO_PIN` | `GPIO 5` | Digital Input | Ngõ ra bộ so sánh LM393, tích cực mức thấp (`LOW`) khi vượt ngưỡng chiết áp |
 | **MQ-135** | `VCC` / `GND` | — | `5V` / `GND` | Nguồn | Cấp `5V` cho cuộn gia nhiệt; đảm bảo ngưỡng áp `AO` không vượt quá `3.3V` |
 | **LDR** | Nút chia áp | `LDR_PIN` | `GPIO 1` | `ADC1_CH0` | Mắc `3V3 -> LDR -> GPIO 1 -> 10kΩ -> GND`; tránh vùng chân octal PSRAM |
-| **Active Buzzer** | `+` (`SIG`) | `BUZZER_PIN` | `GPIO 12` | Digital Output | Tích cực mức cao (`HIGH`), chân `-` nối `GND` |
-| **Status LED** | Anode (`+`) | `LED_PIN` | `GPIO 13` | Digital Output | Tích cực mức cao (`HIGH`) qua điện trở `220Ω` nối Cathode (`-`) xuống `GND` |
+| **Active Buzzer** | `+` (`SIG`) | `BUZZER_PIN` | `GPIO 12` | Digital Output | Tích cực mức cao (`HIGH`), chân `-` nối `GND`; chỉ điều khiển qua lệnh MQTT (`deskbuddy/node1/cmd`) |
+| **Status LED** | Anode (`+`) | `LED_PIN` | `GPIO 13` | Digital Output | Tích cực mức cao (`HIGH`) qua điện trở `220Ω` xuống `GND`; chỉ điều khiển qua lệnh MQTT (`deskbuddy/node1/cmd`) |
 
 ### Tổng quan Sơ đồ Đấu dây
 
@@ -64,7 +64,13 @@ raw = (mv * 4095 + 1650) / 3300; // kẹp trong khoảng [0, 4095]
 
 ### Hành vi Cảm biến DHT11 & LDR
 
-- **Xử lý lỗi cảm biến DHT11:** Nếu cảm biến `DHT11` trả về `NaN` (lỗi checksum hoặc đứt dây), firmware bỏ qua chu kỳ publish MQTT hiện tại thay vì đẩy dữ liệu rác lên broker.
+- **Chuỗi thu thập DHT11 chịu lỗi (`firmware/desk_buddy/config.h` & `desk_buddy.cpp`):**
+  1. **Mồi khởi động lạnh (`primeDhtSensor()`):** Ngay sau khi ổn định nguồn trong `setup()`, firmware thử đọc tối đa `DHT_BOOT_MAX_RETRIES = 3` lần (giãn cách `DHT_BOOT_RETRY_DELAY_MS = 1200` ms) để nạp mẫu hợp lệ đầu tiên trước khi kết nối Wi-Fi/MQTT.
+  2. **Lấy mẫu nền không chặn (`serviceDht()`):** Trong `loop()`, firmware đọc DHT11 mỗi `DHT_SAMPLE_MS = 2500` ms (tách biệt khỏi chu kỳ gửi `PUBLISH_MS = 5000` ms).
+  3. **Kiểm chuẩn dải vật lý (`isValidDhtSample()`):** Từ chối mọi mẫu `NaN` hoặc nằm ngoài dải datasheet của DHT11 (`0–50 °C` theo `DHT_TEMP_MIN_C`/`DHT_TEMP_MAX_C` và `20–90 %RH` theo `DHT_HUM_MIN_PCT`/`DHT_HUM_MAX_PCT`).
+  4. **Bộ nhớ đệm LKG `60s` (`DHT_CACHE_MAX_AGE_MS = 60000` ms):** Khi cảm biến lỗi đọc tạm thời, `resolveDhtTelemetry()` giữ lại giá trị hợp lệ gần nhất (Last-Known-Good) trong tối đa `60 giây`.
+  5. **Dự phòng `0.0` khi ngoại tuyến/quá hạn:** Nếu cảm biến chưa từng đọc thành công hoặc LKG đã quá `60 giây`, firmware gửi `0.0` (`DHT_FALLBACK_TEMP_C = 0.0f`, `DHT_FALLBACK_HUM_PCT = 0.0f`) để **không bao giờ làm rớt dữ liệu `MQ-135` (`airRaw`) và `LDR` (`lightRaw`)** trên mỗi chu kỳ `5000 ms`.
+- **Cơ cấu chấp hành chỉ điều khiển qua MQTT:** Còi báo (`GPIO 12`) và LED (`GPIO 13`) chỉ phản hồi lệnh từ topic `deskbuddy/node1/cmd` (`buzzer`, `led`, `break`). Các cảnh báo DHT11 (`hot` khi `tempC >= 32`, `humid` khi `humidity >= 80`) được đánh giá tại tầng backend/dashboard, không tự động kích còi cục bộ trên ESP32-S3.
 - **Chuẩn diễn giải giá trị `airRaw` và `lightRaw`:**
   - `airRaw` (`0–4095`): Giá trị ADC tương đối chưa quy đổi ppm; **giá trị càng cao biểu thị chất lượng không khí càng kém** (ngưỡng cảnh báo mặc định `>= 1800`).
   - `lightRaw` (`0–4095`): Giá trị ADC từ cầu phân áp LDR; **giá trị càng cao biểu thị ánh sáng càng mạnh** (ngưỡng cảnh báo tối mặc định `<= 400`).
@@ -93,10 +99,13 @@ Tệp `platformio.ini` tại thư mục gốc định nghĩa cấu hình chuẩn
 
 ### Các Môi trường Biên dịch Khả dụng
 
-| Môi trường PlatformIO | Thư mục mã nguồn | Mục đích sử dụng |
+`platformio.ini` tách riêng phạm vi biên dịch bằng `build_src_filter = -<*> +<.../*.cpp>` cho 3 môi trường **ESP32-S3 DevKitC-1**:
+
+| Môi trường PlatformIO | Bộ lọc mã nguồn (`build_src_filter`) | Mục đích sử dụng |
 | :--- | :--- | :--- |
-| `[env:desk_buddy_s3]` *(mặc định)* | `firmware/desk_buddy/*` | Firmware sản xuất đầy đủ: đọc 3 cảm biến, Wi-Fi, NTP, MQTT 2 chiều, điều khiển non-blocking |
-| `[env:02_mq135_s3]` | `firmware/02_mq135_gpio4/*` | Chương trình bench-test riêng cho cảm biến MQ-135 (lấy mẫu quá mức 32 mẫu, giãn cách `2 ms`, in log mỗi `1000 ms`) |
+| `[env:desk_buddy_s3]` *(mặc định)* | `+<desk_buddy/*.cpp>` | Firmware sản xuất đầy đủ: đọc 3 cảm biến (`primeDhtSensor` + `serviceDht` + `60s` LKG/`0.0` fallback), Wi-Fi, NTP, MQTT 2 chiều, điều khiển non-blocking |
+| `[env:01_dht_s3]` | `+<01_dht_serial/*.cpp>` | Chương trình bench-test độc lập cho DHT11 trên `GPIO 21` (trễ `ARDUINO_USB_CDC_ON_BOOT`, kiểm tra `!isnan` và dải `0–50 °C` / `20–90 %RH`, in `tempC`, `humidity`, `heatIndexC`, bộ đếm `ok`/`fail` mỗi `2000 ms`) |
+| `[env:02_mq135_s3]` | `+<02_mq135_gpio4/*.cpp>` | Chương trình bench-test riêng cho cảm biến MQ-135 (lấy mẫu quá mức 32 mẫu, giãn cách `2 ms`, in log mỗi `1000 ms`) |
 
 > **Lưu ý quan trọng về Bench-test (`02_mq135_gpio4.cpp`):** Tệp `firmware/02_mq135_gpio4/02_mq135_gpio4.cpp` hiện đang khai báo `#define MQ135_PIN 8` trong mã nguồn. Khi chạy môi trường `pio run -e 02_mq135_s3`, bạn cần **kiểm tra dây cắm vào `GPIO 8` hoặc sửa macro thành `#define MQ135_PIN 4`** để khớp với sơ đồ chân chính thức (`GPIO 4` / `ADC1_CH3`).
 
@@ -122,6 +131,15 @@ pio device monitor -e desk_buddy_s3 -b 115200
 2. Tại thanh trạng thái phía dưới (Project Environment Switcher), chọn `env:desk_buddy_s3`.
 3. Nhấn biểu tượng **Build (✓)** → **Upload (→)** → **Serial Monitor (🔌)**.
 
+### Chạy Kiểm thử DHT11 Độc lập (`01_dht_s3`)
+
+Môi trường `[env:01_dht_s3]` (`firmware/01_dht_serial/01_dht_serial.cpp`) dùng `DHTPIN = 21` trên ESP32-S3 (có `delay(1000)` cho `ARDUINO_USB_CDC_ON_BOOT`), kiểm chuẩn `!isnan` và dải vật lý `0–50 °C` / `20–90 %RH`, đồng thời in `tempC`, `humidity`, `heatIndexC` cùng bộ đếm `ok`/`fail` mỗi `2000 ms`:
+
+```bash
+pio run -e 01_dht_s3 -t upload
+pio device monitor -e 01_dht_s3 -b 115200
+```
+
 ### Chạy Kiểm thử Nhiễu MQ-135 Độc lập (`02_mq135_s3`)
 
 ```bash
@@ -138,7 +156,7 @@ pio device monitor -e 02_mq135_s3 -b 115200
 | :--- | :--- | :--- |
 | **Serial Monitor trắng màn hình / không in log** | Thiếu cờ USB CDC hoặc chưa nhấn Reset sau khi nạp | Đảm bảo giữ `-D ARDUINO_USB_CDC_ON_BOOT=1` và `-D ARDUINO_USB_MODE=1`; cắm đúng cổng USB (UART/OTG) trên DevKitC-1 |
 | **Không nạp được firmware (Timed out waiting for packet header)** | Bo mạch chưa vào chế độ bootloader | Giữ nút `BOOT`, nhấn thả nút `RST`, sau đó thả `BOOT` rồi chạy lại lệnh `upload` |
-| **DHT11 liên tục báo `NaN` và không gửi MQTT** | Lỏng dây `GPIO 21`, thiếu điện trở kéo lên `10kΩ`, hoặc cấp nhầm chân nguồn | Kiểm tra kết nối `GPIO 21`, điện trở kéo lên `10kΩ` lên `3V3`, và nguồn `3V3`/`GND` |
+| **DHT11 báo `NaN` hoặc fallback về `0.0`** | Lỏng dây `GPIO 21`, thiếu điện trở kéo lên `10kΩ` lên `3V3`, hoặc cảm biến ngoại tuyến quá `60 giây` | `MQ-135`/`LDR` vẫn gửi bình thường nhờ `60s` LKG cache và `0.0` fallback; nạp `pio run -e 01_dht_s3 -t upload` để kiểm tra riêng `GPIO 21` (bộ đếm `ok`/`fail`) và kiểm tra nguồn `3V3`/`GND` |
 | **`airRaw` luôn kẹt ở `4095`** | Ngõ ra `DO` (`GPIO 5`) đang ở mức `LOW` do biến trở LM393 đặt quá nhạy | Vặn chiết áp trên module MQ-135 cho đến khi đèn báo ngưỡng `DO` tắt ở môi trường không khí sạch |
 | **`airRaw` dao động mạnh ngay sau khi cấp nguồn** | Cảm biến MQ-135 đang trong giai đoạn làm nóng (`30 giây` đầu) | Chờ hết `MQ135_WARMUP_MS = 30000` ms và theo dõi log trên Serial Monitor |
 | **`lightRaw` luôn bằng `0` hoặc `4095`** | Sai thứ tự cầu phân áp LDR hoặc thiếu nối `GND` | Đấu lại đúng thứ tự `3V3 -> LDR -> GPIO 1 -> 10kΩ -> GND` |

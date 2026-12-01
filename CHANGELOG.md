@@ -8,6 +8,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **Standalone DHT11 Serial Diagnostic (`[env:01_dht_s3]`, `firmware/01_dht_serial/01_dht_serial.cpp`):**
+  - Added ESP32-S3 PlatformIO environment `01_dht_s3` (`+<01_dht_serial/*.cpp>`) targeting `DHTPIN=21` with `ARDUINO_USB_CDC_ON_BOOT` delay.
+  - Validates `!isnan` and datasheet bounds (`0–50 °C`, `20–90 %RH`) and prints `tempC`, `humidity`, `heatIndexC`, and `ok`/`fail` counters every `2000 ms`.
+- **Hardened DHT11 Acquisition Pipeline (`firmware/desk_buddy/config.h`, `desk_buddy.cpp`):**
+  - Added cold-boot priming (`primeDhtSensor()`, `DHT_BOOT_MAX_RETRIES=3`, `DHT_BOOT_RETRY_DELAY_MS=1200`) and non-blocking background sampling (`serviceDht()`, `DHT_SAMPLE_MS=2500`).
+  - Enforced physical bounds validation (`0–50 °C`, `20–90 %RH`), a `60s` Last-Known-Good cache (`DHT_CACHE_MAX_AGE_MS=60000`), and `0.0` stale/offline fallback (`DHT_FALLBACK_TEMP_C`, `DHT_FALLBACK_HUM_PCT`) via `resolveDhtTelemetry()`.
+
+### Changed
+- **Continuous Uplink Resilience:** Replaced legacy DHT11 `NaN` publish-skipping in `desk_buddy_s3` with the LKG cache + `0.0` fallback so MQ-135 (`airRaw`) and LDR (`lightRaw`) telemetry are never dropped when DHT11 is offline or stale.
+- **Actuator Ownership Clarification:** Documented that Buzzer (`GPIO 12`) and LED (`GPIO 13`) remain strictly MQTT command-driven (`deskbuddy/node1/cmd`); DHT11 alerts (`hot`/`humid`) are evaluated in the backend/dashboard rather than locally on the buzzer.
+
 ### Planned
 - Multi-node topic partitioning (`deskbuddy/<nodeId>/telemetry`) and dashboard node selector.
 - Optional MQTT TLS/auth broker profile for remote cloud deployments.
