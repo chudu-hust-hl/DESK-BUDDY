@@ -114,11 +114,11 @@
 #endif
 
 #ifndef DHT_HUM_MIN_PCT
-#define DHT_HUM_MIN_PCT 5.0f
+#define DHT_HUM_MIN_PCT 20.0f
 #endif
 
 #ifndef DHT_HUM_MAX_PCT
-#define DHT_HUM_MAX_PCT 100.0f
+#define DHT_HUM_MAX_PCT 90.0f
 #endif
 
 #ifndef DHT_FALLBACK_TEMP_C
