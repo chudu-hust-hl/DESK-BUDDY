@@ -8,3 +8,15 @@ Frontend_Dashboard/build/
 .pio/
 .cache/
 compile_commands.json
+
+# LaTeX
+*.aux
+*.log
+*.nav
+*.out
+*.snm
+*.toc
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+missfont.log

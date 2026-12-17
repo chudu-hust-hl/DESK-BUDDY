@@ -6,6 +6,13 @@
 
 > Structured 8-minute presentation outline, slide-by-slide speaker notes, technical Q&A defense matrix, and live handoff checklist for **Desk Buddy** (**ESP32-S3 DevKitC-1**).
 
+The progress deck is [docs/progress.tex](../progress.tex). The final defense deck is [docs/final-presentation.tex](../final-presentation.tex), on the same template. When a pin, threshold, or DHT11 window changes, update both files with this guide. Numbers come from `firmware/desk_buddy/config.h` and `shared/contract.json`:
+
+- Board: **ESP32-S3 DevKitC-1**. DHT11 `GPIO 21`, MQ-135 AO `GPIO 4`, DO `GPIO 5`, LDR `GPIO 1`, buzzer `GPIO 12`, LED `GPIO 13`.
+- A valid DHT11 sample is `0–50 °C` and `20–90 %RH`. Outside that window the node keeps the last good sample for `60s`, then publishes `0.0`. The bridge still accepts `humidity` in `[0, 100]`, so `0.0` is stored.
+- Alerts: hot `≥ 32`, humid `≥ 80`, air `≥ 1800`, dark `≤ 400`.
+- The `[env:02_mq135_s3]` bench averages `32` samples on `GPIO 8`. The node does not use that pin.
+
 ---
 
 ## 1. Presentation Structure & Timing (8 Minutes)
@@ -37,7 +44,7 @@
 - **Talking Points:**
   - Analog sensors sit strictly on **ADC1**: `MQ-135 AO` on `GPIO 4` (`ADC1_CH3`) and `LDR` on `GPIO 1` (`ADC1_CH0`).
   - `MQ-135` combines a `30s` heater warmup (`MQ135_WARMUP_MS=30000`), factory-calibrated `analogReadMilliVolts(4)`, and an instant active-LOW hardware comparator override on `GPIO 5` (`airRaw = 4095`).
-  - `DHT11` (`GPIO 21`) uses `primeDhtSensor()` on boot, a non-blocking `2500 ms` `serviceDht()` sampler (`0–50 °C` / `5–100 %RH`), a `60s` LKG cache, and `0.0` stale fallback so `airRaw`/`lightRaw` never drop; Buzzer (`GPIO 12`) and LED (`GPIO 13`) remain strictly MQTT command-driven via the non-blocking `millis()` state machine (`hot`/`humid` alerts are evaluated in the backend/dashboard).
+  - `DHT11` (`GPIO 21`) uses `primeDhtSensor()` on boot, a non-blocking `2500 ms` `serviceDht()` sampler (`0–50 °C` / `20–90 %RH`), a `60s` LKG cache, and `0.0` stale fallback so `airRaw`/`lightRaw` never drop; Buzzer (`GPIO 12`) and LED (`GPIO 13`) remain strictly MQTT command-driven via the non-blocking `millis()` state machine (`hot`/`humid` alerts are evaluated in the backend/dashboard).
 
 ### Slide 4 — Data Contract & Dual Storage (`1:00`)
 - **Key Message:** Strict validation at the ingestion boundary and zero-friction persistence.
@@ -52,7 +59,7 @@
   3. Trigger `{"break": true}` from `/break` so the panel hears the ESP32-S3 3-beep chime (`GPIO 12`).
 
 ### Slide 6 — Verification & Engineering Trade-Offs (`1:00`)
-- **Key Message:** Proven through automated testing (`6` pytest suites in `shared/test_flow.py`) and standalone ESP32-S3 hardware bench tests (`01_dht_s3`, `02_mq135_s3`).
+- **Key Message:** Proven through automated testing (`6` pytest suites in `shared/test_flow.py`) and the DHT11 bench (`01_dht_s3` on `GPIO 21`). The MQ-135 bench `02_mq135_s3` averages `32` samples on `GPIO 8`; the node reads AO `GPIO 4` and DO `GPIO 5`.
 - **Talking Point:** Highlight the built-in CLI simulator (`bridge/simulate.py`) that enables full CI testing and offline demo resilience without touching application code.
 
 ### Slide 7 — Roadmap & Conclusion (`0:30`)
@@ -69,7 +76,7 @@
 | **Does the buzzer block MQTT telemetry while beeping?** | No. `serviceActuators()` uses a non-blocking `millis()` state machine for both the 6-step `break` chime (`{120, 100, 120, 100, 200, 150}` ms) and timed `buzzer` pulses (`100–10000 ms`), keeping `PubSubClient::loop()` responsive. |
 | **What happens if MongoDB or Wi-Fi/NTP fails during operation?** | Three built-in fallbacks: (1) unset `MONGO_URI` switches seamlessly to rolling `FileStore` (`2000` records); (2) if NTP fails (`time < 1700000000`), firmware uses uptime `millis()/1000`; (3) if the MQTT broker is down, Flask returns HTTP `503` and `bridge/simulate.py` degrades gracefully to `stdout`. |
 | **Why HTTP polling (3s) on the frontend instead of WebSockets?** | Telemetry arrives every `5s`. Polling `/api/latest` and `/api/history?limit=40` every `3s` keeps the Flask backend stateless, simplifies debugging with `curl`, and guarantees <3s visual latency with negligible overhead. |
-| **How do you prevent bad sensor data from corrupting charts?** | Two layers: firmware rejects `NaN` and out-of-range DHT11 samples (`0–50 °C`, `5–100 %RH`) in `serviceDht()`, serving a `60s` LKG cache or `0.0` fallback so `airRaw`/`lightRaw` continue uninterrupted, and `shared/telemetry.py` validates every numeric bound before writing to storage—verified by `shared/test_flow.py`. |
+| **How do you prevent bad sensor data from corrupting charts?** | Two layers: firmware rejects `NaN` and out-of-range DHT11 samples (`0–50 °C`, `20–90 %RH`) in `serviceDht()`, serving a `60s` LKG cache or `0.0` fallback so `airRaw`/`lightRaw` continue uninterrupted, and `shared/telemetry.py` still accepts `humidity` in `[0, 100]` (so the `0.0` fallback is stored) before writing—verified by `shared/test_flow.py`. |
 
 ---
 
