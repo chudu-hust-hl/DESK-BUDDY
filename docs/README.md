@@ -38,4 +38,4 @@ This documentation suite follows the **Diátaxis** framework combined with **Arc
 
 - **Release History:** [CHANGELOG.md](../CHANGELOG.md) (Keep a Changelog 1.1.0: Gen 1 → Gen 2 → Gen 3 ESP32-S3)
 - **AI / RAG Discovery Index:** [llms.txt](../llms.txt)
-- **Historical Progress Snapshot:** [docs/progress.tex](./progress.tex) *(preserved untouched as an archival LaTeX snapshot)*
+- **Beamer decks:** [docs/progress.tex](./progress.tex) *(design-and-build talk)* and [docs/final-presentation.tex](./final-presentation.tex) *(final defense)*. Keep pins and thresholds aligned with `firmware/desk_buddy/config.h` and the presentation guide.

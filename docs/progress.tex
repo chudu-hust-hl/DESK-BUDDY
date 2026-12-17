@@ -24,10 +24,10 @@
 \newcolumntype{L}{>{\cellwrap\arraybackslash}p{2.35cm}}
 
 \title{Desk Buddy}
-\subtitle{Project Progress: Problem and Design}
+\subtitle{Project Progress: Design and Build}
 \author{IoT and Applications}
 \institute{Hanoi University of Science and Technology}
-\date{November 2026}
+\date{December 2026}
 
 \begin{document}
 \section{Hanoi University of Science and Technology}
@@ -66,10 +66,10 @@
             \item Sensors, MQTT, and a web page
         \end{itemize}
     \end{block}
-    \begin{block}{This report}
+    \begin{block}{This talk}
         \begin{itemize}
             \item Problem, architecture, and choices
-            \item Build and measurements come next
+            \item The build that is in the repository
         \end{itemize}
     \end{block}
 \end{frame}
@@ -93,7 +93,7 @@
     ]
         \node[lane] at (0.05, 0.95) {Up};
         \node[box] (sens) at (1.15, 0.95) {DHT11\\MQ135\\LDR};
-        \node[box] (esp)  at (3.15, 0.95) {ESP32};
+        \node[box] (esp)  at (3.15, 0.95) {ESP32-S3};
         \node[box] (mq)   at (5.15, 0.95) {Mosquitto};
         \node[box] (sub)  at (7.15, 0.95) {Subscriber};
         \node[box] (db)   at (9.15, 0.95) {JSONL or\\MongoDB};
@@ -106,7 +106,7 @@
         \node[box] (web)  at (1.15, -0.75) {React};
         \node[box] (api)  at (3.15, -0.75) {Flask};
         \node[box] (mq2)  at (5.15, -0.75) {Mosquitto};
-        \node[box] (esp2) at (7.15, -0.75) {ESP32};
+        \node[box] (esp2) at (7.15, -0.75) {ESP32-S3};
         \node[box] (act)  at (9.15, -0.75) {Buzzer\\LED};
         \draw[arr] (web) -- (api);
         \draw[arr] (api) -- (mq2);
@@ -155,7 +155,7 @@
             \end{tabular}
 
             \vspace{0.8em}
-            {\scriptsize ADC stays 0--4095.\\No ppm, no lux.}
+            {\scriptsize ADC stays 0--4095.\\No ppm, no lux.\\Topics: telemetry up, cmd down.}
         \end{column}
     \end{columns}
 \end{frame}
@@ -169,14 +169,14 @@
         \toprule
         \textbf{Choice} & \textbf{Why} & \textbf{Alternative} \\
         \midrule
-        ESP32 &
-        Wi-Fi on the chip. ADC1 still reads while Wi-Fi is on. &
-        Arduino Uno: no Wi-Fi. ESP8266: one ADC. Raspberry Pi: too heavy for one node. \\
+        ESP32-S3 DevKitC-1 &
+        Wi-Fi on the chip. ADC1 still reads while Wi-Fi is on. USB CDC for the serial log. &
+        Arduino Uno: no Wi-Fi. ESP8266: one ADC. A classic ESP32 puts air on ADC2, which fights Wi-Fi. \\
         \bottomrule
     \end{tabularx}
 
-    \vspace{0.7em}
-    {\scriptsize Air and light use GPIO 34 and 35.}
+    \vspace{0.55em}
+    {\scriptsize DHT11 GPIO 21. MQ-135 AO GPIO 4, DO GPIO 5. LDR GPIO 1. Buzzer GPIO 12. LED GPIO 13.}
 \end{frame}
 
 \begin{frame}{Choosing the sensors}
@@ -188,8 +188,8 @@
         \toprule
         \textbf{Measure} & \textbf{Choice} & \textbf{Why} & \textbf{Alternative} \\
         \midrule
-        Heat, humidity & DHT11 & Enough for 32$^\circ$C and 80\% & DHT22, BME280 \\
-        Air & MQ135, raw ADC & Higher means worse air & Digital ppm sensor \\
+        Heat, humidity & DHT11 & Keep 0--50$^\circ$C and 20--90\%. Alerts at 32$^\circ$C and 80\% & DHT22, BME280 \\
+        Air & MQ135, raw ADC & Higher means worse air. DO low forces 4095 & Digital ppm sensor \\
         Light & LDR, raw ADC & Brighter means a higher value & BH1750 in lux \\
         Desk alert & Active buzzer and LED & A high pin turns it on & Passive buzzer \\
         \bottomrule
@@ -208,24 +208,25 @@
         Link & MQTT, two topics & Readings up, commands down & HTTP, CoAP \\
         Broker & Mosquitto on the laptop & Runs in the lab & Cloud broker \\
         Services & Subscriber and Flask & The web uses HTTP only & Board writes the database \\
-        Store & JSONL now, MongoDB later & Demo still runs offline & MongoDB only \\
+        Store & JSONL by default, MongoDB if \texttt{MONGO\_URI} is set & Demo still runs offline & MongoDB only \\
         UI & React dashboard & Live view in the browser & Serial monitor \\
         \bottomrule
     \end{tabularx}
 \end{frame}
 
 \begin{frame}{Where we are}
-    \begin{block}{Started}
+    \begin{block}{In the repository}
         \begin{itemize}
-            \item Contract is fixed: topics, fields, limits
-            \item Laptop path runs with the simulator
+            \item Firmware publishes one JSON every 5 seconds
+            \item Subscriber, Flask, and the React page are in place
+            \item A bad DHT sample keeps the last good value for 60 seconds, then sends 0.0 so air and light still go out
+            \item Six checks in \texttt{shared/test\_flow.py}. Simulator covers a laptop with no board
         \end{itemize}
     \end{block}
     \begin{block}{Next}
         \begin{itemize}
-            \item Flash the firmware
-            \item Read the real sensors
-            \item Fill the measurement table
+            \item More than one node
+            \item MQTT with TLS
         \end{itemize}
     \end{block}
 \end{frame}
@@ -233,7 +234,7 @@
 \begin{frame}{Summary}
     \begin{itemize}
         \item One desk node for comfort and breaks
-        \item ESP32, DHT11, MQ135, LDR
+        \item ESP32-S3, DHT11, MQ135, LDR, buzzer, and LED
         \item MQTT on the laptop, then Flask and React
     \end{itemize}
 \end{frame}
