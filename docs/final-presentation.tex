@@ -22,9 +22,10 @@
 \newcolumntype{Y}{>{\cellwrap\arraybackslash}X}
 \newcolumntype{K}{>{\bfseries\cellwrap\arraybackslash}X}
 \newcolumntype{L}{>{\cellwrap\arraybackslash}p{2.35cm}}
+\newcolumntype{M}{>{\bfseries\cellwrap\arraybackslash}p{2.1cm}}
 
 \title{Desk Buddy}
-\subtitle{Project Progress: Design and Build}
+\subtitle{Final Presentation}
 \author{IoT and Applications}
 \institute{Hanoi University of Science and Technology}
 \date{December 2026}
@@ -35,25 +36,79 @@
 \maketitle
 \footnotesize
 
-\begin{frame}{Desk Buddy}
+% ---------------------------------------------------------------
+% 1-2. IoT overview and application field
+% ---------------------------------------------------------------
+\begin{frame}{Desk Buddy: an IoT application}
     \begin{block}{A long session at a closed desk}
         \begin{itemize}
             \item Heat, humidity, dim light, and heavy air are easy to miss
-            \item Focus drops before the sitter notices
-            \item A break is easy to forget
+            \item Focus drops before the user notices, and a break is easy to forget
         \end{itemize}
     \end{block}
     \begin{block}{What this project does}
         \begin{itemize}
-            \item An ESP32-S3 reads temperature, humidity, air, and light at the desk
-            \item Every 5 seconds it sends one JSON to the laptop over MQTT
-            \item The page shows live numbers, charts, and text when a reading crosses a limit
-            \item After 25 minutes of focus, the node beeps and a 5-minute rest starts
+            \item Sensing: an ESP32-S3 reads temperature, humidity, air, and light
+            \item Connectivity: one JSON every 5 seconds to the laptop over MQTT
+            \item Service: live numbers, charts, and alerts on a web page
+            \item Actuation: the node beeps when a 25-minute focus block ends
         \end{itemize}
+    \end{block}
+    \begin{block}{Application field}
+        Smart office: indoor environment monitoring and a focus timer
     \end{block}
 \end{frame}
 
-\begin{frame}{Overall architecture}
+% ---------------------------------------------------------------
+% How it runs (end-to-end flow, before the architecture)
+% ---------------------------------------------------------------
+\begin{frame}
+    \frametitle{How it runs}
+
+    \vspace{0.4em}
+    \begin{block}{Up, every 5 seconds}
+        \begin{enumerate}
+            \item The ESP32-S3 reads DHT11, the MQ-135, and the LDR.
+            \item It publishes one JSON on \texttt{deskbuddy/node1/telemetry}.
+            \item \texttt{subscriber.py} keeps the JSON only if every field is valid, then writes JSONL or MongoDB.
+            \item Flask reads that store. React polls every 3 seconds.
+        \end{enumerate}
+    \end{block}
+\end{frame}
+
+\begin{frame}
+    \frametitle{How it runs}
+
+    \vspace{0.4em}
+    \begin{block}{On the page}
+        \begin{enumerate}
+            \item \texttt{/} prints each active message above the four numbers.
+            \item \texttt{/alerts} shows the limits and recent crossings.
+            \item Hot when \texttt{tempC} $\geq 32$. Humid when \texttt{humidity} $\geq 80$.
+            \item Air when \texttt{airRaw} $\geq 1800$. Dim when \texttt{lightRaw} $\leq 400$.
+        \end{enumerate}
+    \end{block}
+\end{frame}
+
+\begin{frame}
+    \frametitle{How it runs}
+
+    \vspace{0.4em}
+    \begin{block}{Down to the buzzer}
+        \begin{enumerate}
+            \item A running focus block on \texttt{/break} reaches 00:00 after 25 minutes.
+            \item The page posts \texttt{\{"break": true\}} and starts a 5-minute rest.
+            \item Flask publishes that JSON on \texttt{deskbuddy/node1/cmd}.
+            \item The ESP32-S3 beeps three times on GPIO 12.
+            \item Readings still go out every 5 seconds while the buzzer runs.
+        \end{enumerate}
+    \end{block}
+\end{frame}
+
+% ---------------------------------------------------------------
+% 3. Architecture, layer model, and components
+% ---------------------------------------------------------------
+\begin{frame}{Overall architecture: the IoT layer model}
     \centering
     \begin{tikzpicture}[
         box/.style={
@@ -66,23 +121,23 @@
             minimum height=0.78cm,
             inner sep=1.5pt
         },
-        layer/.style={font=\scriptsize\bfseries, blue!70!black, anchor=east},
+        layer/.style={font=\scriptsize\bfseries, blue!70!black, anchor=east, align=right},
         one/.style={-{Stealth[length=1.5mm]}, semithick, blue!60!black},
         both/.style={{Stealth[length=1.5mm]}-{Stealth[length=1.5mm]}, semithick, blue!60!black},
         note/.style={font=\tiny, blue!50!black, inner sep=1pt}
     ]
-        \node[layer] at (-1.55, 2.15) {Browser};
+        \node[layer] at (-1.55, 2.15) {Application\\{\mdseries Browser}};
         \node[box] (web) at (6.15, 2.15) {React};
 
-        \node[layer] at (-1.55, 0.55) {Laptop};
+        \node[layer] at (-1.55, 0.55) {Service / platform\\{\mdseries Laptop}};
         \node[box] (sub) at (0.00, 0.55) {Subscriber};
         \node[box] (db)  at (3.15, 0.55) {JSONL or\\MongoDB};
         \node[box] (api) at (6.15, 0.55) {Flask};
 
-        \node[layer] at (-1.55, -0.85) {Broker};
+        \node[layer] at (-1.55, -0.85) {Network\\{\mdseries Broker}};
         \node[box] (mq) at (3.15, -0.85) {Mosquitto};
 
-        \node[layer] at (-1.55, -2.25) {Desk};
+        \node[layer] at (-1.55, -2.25) {Perception\\{\mdseries Desk}};
         \node[box] (sens) at (0.00, -2.25) {DHT11\\MQ135\\LDR};
         \node[box] (esp)  at (3.15, -2.25) {ESP32-S3};
         \node[box] (act)  at (6.15, -2.25) {Buzzer\\LED};
@@ -98,61 +153,50 @@
     \end{tikzpicture}
 
     \vspace{0.35em}
-    {\scriptsize Two-way arrows are HTTP and the node's MQTT session. Every other arrow is one way.}
+    {\scriptsize Perception senses and acts. Network carries MQTT over Wi-Fi. Service validates and stores. Application shows it.}
 \end{frame}
 
-\begin{frame}
-    \frametitle{How it runs}
+\begin{frame}{Perception layer: hardware}
+    \centering
     \small
-    The browser calls Flask on port 5000. It does not open MQTT.
-
-    \vspace{0.4em}
-    \begin{block}{Up, every 5 seconds}
-        \begin{enumerate}
-            \item The ESP32-S3 reads DHT11, the MQ-135, and the LDR.
-            \item It publishes one JSON on \texttt{deskbuddy/node1/telemetry}.
-            \item \texttt{subscriber.py} keeps the JSON only if every field is valid, then writes JSONL or MongoDB.
-            \item Flask reads that store. React polls every 3 seconds.
-        \end{enumerate}
-    \end{block}
+    \setlength{\tabcolsep}{6pt}
+    \setlength{\extrarowheight}{3pt}
+    \begin{tabularx}{\textwidth}{@{} K l Y @{}}
+        \toprule
+        \textbf{Part} & \textbf{Pin} & \textbf{Role} \\
+        \midrule
+        ESP32-S3 DevKitC-1 & & Wi-Fi, MQTT, 12-bit ADC1 \\
+        DHT11 & GPIO 21 & Temperature and humidity \\
+        MQ-135 & GPIO 4, 5 & Air quality \\
+        LDR & GPIO 1 & Light level \\
+        Buzzer, LED & GPIO 12, 13 & Break beeps, status lamp \\
+        \bottomrule
+    \end{tabularx}
 \end{frame}
 
-\begin{frame}
-    \frametitle{How it runs}
+% ---------------------------------------------------------------
+% 4. Communication protocols
+% ---------------------------------------------------------------
+\begin{frame}{Communication protocols}
+    \centering
     \small
-    Flask marks the newest reading. These alerts are text on the page.
-
-    \vspace{0.4em}
-    \begin{block}{On the page}
-        \begin{enumerate}
-            \item \texttt{/} prints each active message above the four numbers.
-            \item \texttt{/alerts} shows the limits, the active messages, and up to 30 recent crossings from the last 100 readings.
-            \item Hot when \texttt{tempC} $\geq 32$. Humid when \texttt{humidity} $\geq 80$.
-            \item Air when \texttt{airRaw} $\geq 1800$. Dim when \texttt{lightRaw} $\leq 400$.
-        \end{enumerate}
-    \end{block}
+    \setlength{\tabcolsep}{5pt}
+    \setlength{\extrarowheight}{2pt}
+    \begin{tabularx}{\textwidth}{@{} M L Y @{}}
+        \toprule
+        \textbf{Protocol} & \textbf{Between} & \textbf{Use in the project} \\
+        \midrule
+        Single-wire, ADC & Sensors and ESP32-S3 & DHT11 on its own data line. MQ-135 and LDR on the 12-bit ADC1 \\
+        Wi-Fi & Node and laptop & The node joins the lab network \\
+        MQTT & Node, broker, laptop & Publish/subscribe over TCP 1883. One topic up, one topic down \\
+        HTTP, REST & Browser and Flask & \texttt{/api/latest}, \texttt{/api/history}, \texttt{/api/alerts}, \texttt{/api/commands} \\
+        NTP & Node and time server & Unix time for \texttt{ts} \\
+        \bottomrule
+    \end{tabularx}
 \end{frame}
 
 \begin{frame}
-    \frametitle{How it runs}
-    \small
-    A beep starts on \texttt{/break}. A bad reading stays on the page only.
-
-    \vspace{0.4em}
-    \begin{block}{Down to the buzzer}
-        \begin{enumerate}
-            \item A running focus block on \texttt{/break} reaches 00:00 after 25 minutes.
-            \item The page posts \texttt{\{"break": true\}} and starts a 5-minute rest.
-            \item Flask publishes that JSON on \texttt{deskbuddy/node1/cmd}.
-            \item The ESP32-S3 beeps three times on GPIO 12: 120, 100, 120, 100, 200, 150\,ms.
-            \item The rest ending sends no command. \textbf{Thử còi} sends the same \texttt{break} command at once.
-            \item Readings still go out every 5 seconds while the buzzer runs. GPIO 13 waits for a command that contains \texttt{led}.
-        \end{enumerate}
-    \end{block}
-\end{frame}
-
-\begin{frame}
-    \frametitle{The message}
+    \frametitle{The MQTT message}
     \small
     One JSON every 5 seconds, from the ESP32-S3 to the laptop subscriber, on \texttt{deskbuddy/node1/telemetry}.
 
@@ -173,109 +217,70 @@
 
     \vspace{0.8em}
     \raggedright
-    If NTP is not ready, \texttt{ts} is \texttt{millis()/1000}.\\
-    Higher \texttt{airRaw} is worse air. Higher \texttt{lightRaw} is a brighter desk.
+    Higher \texttt{airRaw} is worse air. Higher \texttt{lightRaw} is a brighter desk.\\
+    Commands go down on \texttt{deskbuddy/node1/cmd}: \texttt{buzzer}, \texttt{led}, \texttt{break}, \texttt{ms}.
 \end{frame}
 
-\begin{frame}{Software}
-    \centering
-    \small
-    \setlength{\tabcolsep}{6pt}
-    \setlength{\extrarowheight}{2pt}
-    \begin{tabularx}{\textwidth}{@{} K Y @{}}
-        \toprule
-        \textbf{Technology} & \textbf{Place in the project} \\
-        \midrule
-        Wi-Fi & Link from the ESP32-S3 to the laptop \\
-        MQTT & Messages on port 1883, one topic up and one topic down \\
-        Mosquitto & MQTT broker on the laptop \\
-        JSON & Telemetry, commands, and API bodies \\
-        HTTP & The browser calls the API \\
-        Flask & API on port 5000 \\
-        JSONL & Default store, a line per reading \\
-        MongoDB & Store used when \texttt{MONGO\_URI} is set \\
-        React, MUI, Nivo & Dashboard on port 3000 \\
-        \bottomrule
-    \end{tabularx}
-\end{frame}
-
-\begin{frame}{Hardware}
-    \centering
-    \small
-    \setlength{\tabcolsep}{6pt}
-    \setlength{\extrarowheight}{2pt}
-    \begin{tabularx}{\textwidth}{@{} K Y @{}}
-        \toprule
-        \textbf{Part} & \textbf{Role on the node} \\
-        \midrule
-        ESP32-S3 DevKitC-1 & Wi-Fi, ADC1, USB serial \\
-        DHT11 & \texttt{tempC} and \texttt{humidity} \\
-        MQ-135 module & \texttt{airRaw} from AO and DO \\
-        LDR & \texttt{lightRaw} \\
-        Active buzzer & Break beeps \\
-        LED and 220\,$\Omega$ & Status lamp \\
-        10\,k$\Omega$, two of them & DHT pull-up and the LDR divider \\
-        \bottomrule
-    \end{tabularx}
-\end{frame}
-
-\begin{frame}{Circuit}
+% ---------------------------------------------------------------
+% 5. Collecting, processing, storing, presenting, analysing data
+% ---------------------------------------------------------------
+\begin{frame}{IoT data: from the sensor to the page}
     \centering
     \small
     \setlength{\tabcolsep}{5pt}
     \setlength{\extrarowheight}{2pt}
-    \begin{tabularx}{\textwidth}{@{} K Y @{}}
+    \begin{tabularx}{\textwidth}{@{} M Y @{}}
         \toprule
-        \textbf{Part} & \textbf{Wiring} \\
+        \textbf{Step} & \textbf{In Desk Buddy} \\
         \midrule
-        DHT11 & 3V3 and GND. Data on GPIO 21, 10\,k$\Omega$ up to 3V3. \\
-        MQ-135 & Heater on 5V. AO on GPIO 4. DO on GPIO 5, active low. \\
-        LDR & 3V3, LDR, GPIO 1, 10\,k$\Omega$, GND. Brighter reads higher. \\
-        Buzzer & GPIO 12 to the high side. The other side to GND. \\
-        LED & GPIO 13, 220\,$\Omega$, LED, GND. \\
-        \bottomrule
-    \end{tabularx}
-
-    \vspace{0.7em}
-    12-bit ADC, 11\,dB, on GPIO 4 and GPIO 1. One common GND.
-\end{frame}
-
-\begin{frame}{Choosing the software}
-    \centering
-    \small
-    \setlength{\tabcolsep}{5pt}
-    \setlength{\extrarowheight}{2pt}
-    \begin{tabularx}{\textwidth}{@{} L K Y Y @{}}
-        \toprule
-        \textbf{Layer} & \textbf{Choice} & \textbf{Why} & \textbf{Alternative} \\
-        \midrule
-        Link & MQTT, two topics & Readings up, commands down & HTTP, CoAP \\
-        Broker & Mosquitto on the laptop & Runs in the lab & Cloud broker \\
-        Services & Subscriber and Flask & The web uses HTTP only & Board writes the database \\
-        Store & JSONL by default, MongoDB if \texttt{MONGO\_URI} is set & Demo still runs offline & MongoDB only \\
-        UI & React dashboard & Live view in the browser & Serial monitor \\
+        Collect & DHT11, MQ-135, LDR read on the node. One JSON every 5\,s \\
+        Process & Range checks on the node and at the bridge. A bad JSON is dropped \\
+        Store & JSONL by default, or MongoDB \\
+        Present & React dashboard: live numbers and charts \\
+        Analyse & Threshold alerts on temperature, humidity, air, and light \\
         \bottomrule
     \end{tabularx}
 \end{frame}
 
-
-\begin{frame}{Security}
-    \begin{block}{On an open Wi-Fi}
+% ---------------------------------------------------------------
+% 6. Reliability, security, and privacy
+% ---------------------------------------------------------------
+\begin{frame}{Reliability}
+    \begin{block}{What keeps data flowing}
         \begin{itemize}
-            \item Anyone nearby can read the desk readings
-            \item Anyone nearby can beep the desk
+            \item Wi-Fi and MQTT reconnect on their own
+            \item DHT11 keeps its last good reading for 60\,s if a read fails
+            \item Analog pins sit on ADC1, which Wi-Fi does not share
+            \item Without MongoDB, the JSONL store still works offline
+        \end{itemize}
+    \end{block}
+\end{frame}
+
+\begin{frame}{Security and privacy}
+    \begin{block}{Risks on the lab Wi-Fi}
+        \begin{itemize}
+            \item The broker accepts any client on the Wi-Fi without a login
+            \item So anyone on the same Wi-Fi can read the readings or beep the desk
+            \item The readings show when someone sits at the desk
         \end{itemize}
     \end{block}
     \begin{block}{What we do}
         \begin{itemize}
-            \item The broker and the page stay on the laptop's private network
-            \item They are not open to the internet
-            \item The node may only send its readings and receive its own commands
-            \item The laptop may read the readings and send commands
+            \item Flask listens only on the laptop, at \texttt{127.0.0.1}
+            \item Flask accepts only known command fields
+            \item Readings are checked before they are stored
+        \end{itemize}
+    \end{block}
+    \begin{block}{Next}
+        \begin{itemize}
+            \item MQTT login with an ACL, and TLS on the broker
         \end{itemize}
     \end{block}
 \end{frame}
 
+% ---------------------------------------------------------------
+% 7. Team project
+% ---------------------------------------------------------------
 \begin{frame}{Team}
     \centering
     \small
