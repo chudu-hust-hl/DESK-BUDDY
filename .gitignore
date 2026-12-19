@@ -20,3 +20,9 @@ compile_commands.json
 *.fdb_latexmk
 *.synctex.gz
 missfont.log
+
+# macOS
+.DS_Store
+
+# Local presentation exports
+docs/IOT_And_Application_Group10_DESK_BUDDY_Presentation.pdf
