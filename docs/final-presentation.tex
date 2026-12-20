@@ -62,46 +62,23 @@
 % ---------------------------------------------------------------
 % How it runs (end-to-end flow, before the architecture)
 % ---------------------------------------------------------------
-\begin{frame}
-    \frametitle{How it runs}
-
-    \vspace{0.4em}
+\begin{frame}{How it runs}
     \begin{block}{Up, every 5 seconds}
-        \begin{enumerate}
-            \item The ESP32-S3 reads DHT11, the MQ-135, and the LDR.
-            \item It publishes one JSON on \texttt{deskbuddy/node1/telemetry}.
-            \item \texttt{subscriber.py} keeps the JSON only if every field is valid, then writes JSONL or MongoDB.
-            \item Flask reads that store. React polls every 3 seconds.
-        \end{enumerate}
+        \begin{itemize}
+            \item The ESP32-S3 publishes one JSON on \texttt{deskbuddy/node1/telemetry}
+            \item \texttt{subscriber.py} validates it and stores it. React reads Flask every 3 seconds
+        \end{itemize}
     \end{block}
-\end{frame}
-
-\begin{frame}
-    \frametitle{How it runs}
-
-    \vspace{0.4em}
     \begin{block}{On the page}
-        \begin{enumerate}
-            \item \texttt{/} prints each active message above the four numbers.
-            \item \texttt{/alerts} shows the limits and recent crossings.
-            \item Hot when \texttt{tempC} $\geq 32$. Humid when \texttt{humidity} $\geq 80$.
-            \item Air when \texttt{airRaw} $\geq 1800$. Dim when \texttt{lightRaw} $\leq 400$.
-        \end{enumerate}
+        \begin{itemize}
+            \item Alerts: \texttt{tempC} $\geq 32$, \texttt{humidity} $\geq 80$, \texttt{airRaw} $\geq 1800$, \texttt{lightRaw} $\leq 400$
+        \end{itemize}
     \end{block}
-\end{frame}
-
-\begin{frame}
-    \frametitle{How it runs}
-
-    \vspace{0.4em}
     \begin{block}{Down to the buzzer}
-        \begin{enumerate}
-            \item A running focus block on \texttt{/break} reaches 00:00 after 25 minutes.
-            \item The page posts \texttt{\{"break": true\}} and starts a 5-minute rest.
-            \item Flask publishes that JSON on \texttt{deskbuddy/node1/cmd}.
-            \item The ESP32-S3 beeps three times on GPIO 12.
-            \item Readings still go out every 5 seconds while the buzzer runs.
-        \end{enumerate}
+        \begin{itemize}
+            \item After 25 minutes of focus, the page sends \texttt{\{"break": true\}} through Flask
+            \item Flask publishes it on \texttt{deskbuddy/node1/cmd}, and the ESP32-S3 beeps three times
+        \end{itemize}
     \end{block}
 \end{frame}
 
